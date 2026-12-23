@@ -160,7 +160,7 @@ const stops = names.flatMap(id => suddenStops(id, allSpots, allClear).map(s => {
   return { id, ...s, fall: ['09', '10', '11'].includes(s.from.slice(5, 7)), why: hit?.[3] ?? null, url: hit?.[4] ?? null };
 })).sort((a, b) => b.from.localeCompare(a.from));
 for (const s of stops) if (!s.back) console.log(`DARK NOW: ${INFO[s.id][0]} since ${s.from}`);
-const data = JSON.stringify({ months, mills, map, recent, stops, built: new Date().toISOString() }).replace(/</g, '\\u003c');
+const data = JSON.stringify({ months, mills, map, recent, stops }).replace(/</g, '\\u003c');
 fs.writeFileSync('detector.html', fs.readFileSync('detector.template.html', 'utf8').replace('/*DATA*/null', () => data));
 console.log(`${new Date().toISOString()} wrote detector.html; ${nights.length} saved nights in the last 90 days, latest ${latest}`);
 for (const m of mills) if (m.rules[50].now !== null && m.rules[50].now < 50 && m.seen >= NEED) console.log(`LOW NOW: ${m.name} at ${m.rules[50].now}% of normal`);
