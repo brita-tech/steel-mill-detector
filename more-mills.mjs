@@ -4,7 +4,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import { createInterface } from 'node:readline';
 import { Readable } from 'node:stream';
-import { names, millAt } from './mills.mjs';
+import { collect, names, millAt } from './mills.mjs';
 
 const CACHE = 'mills-hotspots.json';
 const YEARS = [2021, 2022, 2023, 2024, 2025];
@@ -17,26 +17,24 @@ const corr = (a, b) => {
 assert.equal(millAt(42.30, -83.16), 'dearborn');
 assert(Math.abs(corr([1, 2, 3], [2, 4, 6]) - 1) < 1e-9);
 
+const collected = collect();
 async function load(sat, year) {
   const r = await fetch(`https://firms.modaps.eosdis.nasa.gov/data/country/${sat}/${year}/${sat}_${year}_United_States.csv`);
   if (!r.ok) throw new Error(`${r.status} for ${sat} ${year}`);
-  const kept = [];
   let last = '';
   for await (const line of createInterface({ input: Readable.fromWeb(r.body) })) {
     const c = line.split(',');
     if (c[0] === 'latitude') continue;
     if (c[5] > last) last = c[5];
-    const mill = c[13] === 'N' && millAt(+c[0], +c[1]);
-    if (mill) kept.push([mill, c[5], +c[12]]);
+    if (c[13] === 'N') collected.add(+c[0], +c[1], c[5], +c[12]);
   }
   assert(last >= `${year}-12-25`, `${sat} ${year} stops at ${last}`);
-  return kept;
 }
 if (!fs.existsSync(CACHE)) {
-  const parts = await Promise.all(['viirs-snpp', 'viirs-jpss1'].flatMap(s => YEARS.map(y => load(s, y))));
-  fs.writeFileSync(CACHE, JSON.stringify(parts.flat()));
+  await Promise.all(['viirs-snpp', 'viirs-jpss1'].flatMap(s => YEARS.map(y => load(s, y))));
+  fs.writeFileSync(CACHE, JSON.stringify(collected.result()));
 }
-const spots = JSON.parse(fs.readFileSync(CACHE));
+const { spots } = JSON.parse(fs.readFileSync(CACHE));
 const csv = await (await fetch('https://fred.stlouisfed.org/graph/fredgraph.csv?id=IPG3311A2N&cosd=2021-01-01&coed=2025-12-31')).text();
 const output = Object.fromEntries(csv.trim().split('\n').slice(1).map(l => [l.slice(0, 7), +l.split(',')[1]]));
 const months = Object.keys(output).filter(m => m < '2026');

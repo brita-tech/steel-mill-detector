@@ -26,7 +26,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 @media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}#map{max-width:420px;margin:auto}}
 </style></head><body><main>
 <h1>Steel mill shutdown detector</h1>
-<p>NASA satellites record hot spots on the ground every night. This page flags any of 17 US steel mills whose night heat falls far below its own normal.</p>
+<p>NASA satellites record hot spots on the ground every night. This page flags US steel mills that suddenly go dark or whose heat falls far below its own normal.</p>
 <fieldset><legend>Alert when heat drops below</legend>
 <label><input type="radio" name="limit" id="l50" value="50" checked>50% of normal (catches more)</label>
 <label><input type="radio" name="limit" id="l40" value="40">40% of normal (fewer false alarms)</label></fieldset>
@@ -35,12 +35,16 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <div><h2 id="name"></h2><p class="soft" id="place"></p><svg id="chart" height="300" role="img" aria-label="Heat as a percent of normal by month"></svg><p id="read" aria-live="polite"></p>
 <details><summary>Show the numbers</summary><div class="scroll" style="max-height:260px"><table><thead><tr><th>3 months ending</th><th>Heat, % of normal</th></tr></thead><tbody id="nums"></tbody></table></div></details></div>
 </section>
+<section class="panel"><h2 id="stopcount"></h2><p id="darknow"></p>
+<label><input type="checkbox" id="fall">Hide September to November, when most planned maintenance happens</label>
+<div class="scroll" style="max-height:480px"><table><thead><tr><th>Mill</th><th>Went dark</th><th>Heat seen again</th><th>What was happening</th></tr></thead><tbody id="stops"></tbody></table></div></section>
 <section class="panel"><h2 id="count"></h2><p class="soft">An alert with no known cause may be a false alarm, or a real slowdown I found no news about.</p>
 <div class="scroll"><table><thead><tr><th>Mill</th><th>Alert began</th><th>Heat returned</th><th>What was happening</th></tr></thead><tbody id="alerts"></tbody></table></div></section>
-<section class="panel"><h2>All 17 mills</h2><p class="soft" id="recent"></p><div class="mills" id="mills"></div></section>
+<section class="panel"><h2 id="all"></h2><p class="soft" id="recent"></p><div class="mills" id="mills"></div></section>
 <section class="panel"><h2>How to read this</h2>
 <p>Each mill's heat over three months is divided by the typical mill's, so clouds and seasons mostly cancel out. "Normal" is that mill's middle value over its last 12 months without an alert.</p>
-<p>Alerts can come two to three months after a shutdown. Partial slowdowns are often missed: Gary Works had <a href="https://www.ussteel.com/media/newsroom/-/blogs/u-s-steel-completes-350-million-gary-works-blast-furnace-14-reline-returns-furnace-to-service">its No. 14 furnace offline for a rebuild in 2026</a>, and no alert appeared. Live readings based on only 28 nights are jumpier than the history: in testing, about 1 in 20 looked low for no known reason. The 40% and 50% settings were chosen after looking at this same history, so expect more mistakes on new data. Heat did not track national steel output in testing, and this is not a trading signal.</p>
+<p>A sudden stop means a mill that is normally hot showed nothing for 4 nights in a row while other hot spots nearby were visible. It usually takes about a week to show up here. It only works when the whole mill stops.</p>
+<p>Long drops can take two to three months to show. Partial slowdowns are often missed: Gary Works had <a href="https://www.ussteel.com/media/newsroom/-/blogs/u-s-steel-completes-350-million-gary-works-blast-furnace-14-reline-returns-furnace-to-service">its No. 14 furnace offline for a rebuild in 2026</a>, and no alert appeared. Live readings based on only 28 nights are jumpier than the history: in testing, about 1 in 20 looked low for no known reason. The 40% and 50% settings were chosen after looking at this same history, so expect more mistakes on new data. Heat did not track national steel output in testing, and this is not a trading signal.</p>
 <p class="soft">Heat data: NASA FIRMS, VIIRS satellites, since 2021. State outlines: us-atlas.</p></section>
 </main><script>{
 const D=/*DATA*/null;
@@ -72,13 +76,21 @@ function spark(m){
   r.forEach((v,i)=>{if(v===null){pen=false;return}p+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);pen=true});
   return `<svg viewBox="0 0 110 32" height="32" aria-hidden="true"><path d="M0 16H110" stroke="var(--line)"/><path d="${p}" fill="none" stroke="var(${isLow(m)?'--hot':'--ink'})" stroke-width="2"/></svg>`;
 }
+const day=s=>{const [y,m,d]=s.split('-');return M[m-1]+' '+ +d+', '+y};
+function drawStops(){
+  const hide=$('fall').checked,list=D.stops.filter(s=>!hide||!s.fall),name=id=>D.mills.find(m=>m.id===id).name,now=D.stops.filter(s=>!s.back);
+  $('stopcount').textContent=`${list.length} sudden stops`;
+  $('darknow').innerHTML=now.length?`<span class="low">Dark right now:</span> ${now.map(s=>`${name(s.id)} (since ${day(s.from)})`).join(', ')}.`:'No mill has gone suddenly dark in the latest data.';
+  $('stops').innerHTML=list.map(s=>`<tr><td>${name(s.id)}</td><td>${day(s.from)}</td><td>${s.back?day(s.back):'<span class="low">Still dark</span>'}</td><td>${s.why?`<a href="${s.url}">${s.why}</a>`:s.fall?'Unconfirmed. Fits the usual maintenance season':'<span class="low">Unconfirmed, outside maintenance season</span>'}</td></tr>`).join('');
+}
 function draw(){
   const m=mill();$('name').textContent=m.name;$('place').textContent=m.place;
   $('map').innerHTML=`<path d="${D.map}" fill="none" stroke="var(--line)" stroke-width="1.2"/>`+D.mills.map(k=>`<circle class="dot${isLow(k)?' off':''}${k.id===sel?' on':''}" data-id="${k.id}" cx="${k.xy[0]}" cy="${k.xy[1]}" r="7"><title>${k.name}</title></circle>`).join('');
   $('key').textContent=live?'Filled red: heat is low now.':`Filled red: heat still low in ${mon(last)}.`;
   $('nums').innerHTML=m.rules[limit].ratio.map((v,i)=>v===null?'':`<tr><td>${mon(i)}</td><td>${v}%</td></tr>`).reverse().join('');
   const al=D.mills.flatMap(k=>k.rules[limit].alerts.map(a=>({...a,k}))).sort((a,b)=>b.start-a.start);
-  $('count').textContent=`${al.length} alerts, ${al.filter(a=>a.why).length} matching a known shutdown`;
+  drawStops();$('all').textContent=`All ${D.mills.length} mills`;
+  $('count').textContent=`${al.length} long drops in heat, ${al.filter(a=>a.why).length} matching a known shutdown`;
   $('alerts').innerHTML=al.map(a=>`<tr><td>${a.k.name}</td><td>${mon(a.start)}</td><td>${a.end===null?'Not by '+mon(last):mon(a.end)}</td><td>${a.why?`<a href="${a.url}">${a.why}</a>`:'<span class="low">No known cause</span>'}</td></tr>`).join('');
   const n=D.recent;
   $('recent').textContent=n?`Latest satellite night: ${n.updated}. `+(live?`Live readings use the ${n.total} nights saved in the last 90 days.`:`Live readings start after ${n.need} saved nights; ${n.total} so far.`)+' A mill seen on few nights may just have been under clouds.':'No recent nights saved yet.';
@@ -87,6 +99,7 @@ function draw(){
 }
 const pick=e=>{const b=e.target.closest('[data-id]');if(!b)return;const inList=e.currentTarget.id==='mills';sel=b.dataset.id;hover=null;draw();if(inList){$('mills').querySelector(`[data-id=${sel}]`).focus({preventScroll:true});$('name').scrollIntoView({block:'center'})}};
 $('map').addEventListener('click',pick);$('mills').addEventListener('click',pick);
+$('fall').addEventListener('change',drawStops);
 document.querySelectorAll('[name=limit]').forEach(r=>r.addEventListener('change',()=>{limit=+r.value;draw()}));
 const ro=new ResizeObserver(chart);ro.observe($('chart'));draw();
 }</script></body></html>

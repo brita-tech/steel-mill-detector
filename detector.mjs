@@ -3,7 +3,8 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { fillGaps } from './fill-gaps.mjs';
-import { MILLS, names, millAt } from './mills.mjs';
+import { collect, MILLS, names } from './mills.mjs';
+import { suddenStops } from './sudden.mjs';
 
 const INFO = {
   gary: ['Gary Works', 'Gary, Indiana'], indianaHarbor: ['Indiana Harbor', 'East Chicago, Indiana'],
@@ -22,6 +23,13 @@ const EVENTS = [
   ['dearborn', '2025-07', '2026-12', 'Furnace idled in July 2025', 'https://www.steelmarketupdate.com/2025/07/28/cliffs-confirms-cleveland-furnace-restart-dearborn-furnace-idling/'],
   ['cleveland', '2022-03', '2022-08', 'Furnace rebuild, March to August 2022', 'https://www.argusmedia.com/en/news-and-insights/latest-market-news/2301333-cliffs-cleveland-furnace-down-for-over-100-days'],
   ['cleveland', '2024-10', '2025-07', 'One furnace on standby from October 2024 to July 2025', 'https://www.steelmarketupdate.com/2025/03/25/cliffs-to-idle-dearborn-blast-furnace-and-restart-cleveland-furnace-by-july/'],
+];
+// Short stops confirmed by a company or trade press: [mill, first day, last day, what happened, source].
+const STOPS = [
+  ['sinton', '2023-07-01', '2023-07-28', 'Breakdown of caster equipment. Announced July 7, 2023', 'https://www.sec.gov/Archives/edgar/data/1022671/000110465923079559/tm2320953d1_ex99-1.htm'],
+  ['crawfordsville', '2026-10-01', '2026-10-31', 'Planned 14-day maintenance in October 2026', 'https://www.fastmarkets.com/insights/fall-winter-outages-to-take-out-1-mln-tons-of-hrc-in-us-market/'],
+  ['osceola', '2026-10-01', '2026-10-31', 'Planned 10-day maintenance in October 2026', 'https://www.fastmarkets.com/insights/fall-winter-outages-to-take-out-1-mln-tons-of-hrc-in-us-market/'],
+  ['dearborn', '2025-07-01', '2025-12-31', 'Furnace idled in July 2025', 'https://www.steelmarketupdate.com/2025/07/28/cliffs-confirms-cleveland-furnace-restart-dearborn-furnace-idling/'],
 ];
 const BACK = 0.75; // an alert ends when heat is back above 75% of normal
 const median = a => { const b = [...a].sort((x, y) => x - y), h = b.length >> 1; return b.length % 2 ? b[h] : (b[h - 1] + b[h]) / 2; };
@@ -49,7 +57,7 @@ function detect(level, limit) {
 
 // NASA's open feed only holds about a week, so every run adds it to saved-nights.json, which cannot be downloaded again.
 const SAVED = 'saved-nights.json';
-const saved = fs.existsSync(SAVED) ? JSON.parse(fs.readFileSync(SAVED)) : { nights: [], spots: [] };
+const saved = fs.existsSync(SAVED) ? JSON.parse(fs.readFileSync(SAVED)) : { nights: [], spots: [], clear: [] };
 const save = () => { fs.writeFileSync(SAVED + '.tmp', JSON.stringify(saved)); fs.renameSync(SAVED + '.tmp', SAVED); }; // swap in one step so a crash cannot damage it
 let feedError = null;
 try {
@@ -63,15 +71,18 @@ try {
   assert(rows.length > 100, 'NASA feed looks empty');
   // NASA later corrects its first quick readings, so replace a night instead of adding to it.
   // The feed's oldest night may be cut short: it is only used if it has at least as many hot spots as the saved copy.
-  const fresh = Object.groupBy(rows.flatMap(c => {
-    const mill = millAt(+c[0], +c[1]);
-    return mill ? [[mill, c[5], +c[11]]] : []; // mill, date, megawatts
-  }), s => s[1]);
-  const old = Object.groupBy(saved.spots, s => s[1]);
+  const collected = collect();
+  for (const c of rows) collected.add(+c[0], +c[1], c[5], +c[11]);
   const inFeed = [...new Set(rows.map(c => c[5]))].sort();
-  for (const d of inFeed) if (d !== inFeed[0] || (fresh[d]?.length ?? 0) >= (old[d]?.length ?? 0)) old[d] = fresh[d] ?? [];
+  const fresh = collected.result(), byNight = list => Object.groupBy(list, s => s[1]);
+  const [newSpots, newClear, oldSpots, oldClear] = [fresh.spots, fresh.clear, saved.spots, saved.clear].map(byNight);
+  for (const d of inFeed) if (d !== inFeed[0] || (newSpots[d]?.length ?? 0) >= (oldSpots[d]?.length ?? 0)) {
+    oldSpots[d] = newSpots[d] ?? [];
+    oldClear[d] = newClear[d] ?? [];
+  }
   saved.nights = [...new Set([...saved.nights, ...inFeed])].sort();
-  saved.spots = saved.nights.flatMap(d => old[d] ?? []);
+  saved.spots = saved.nights.flatMap(d => oldSpots[d] ?? []);
+  saved.clear = saved.nights.flatMap(d => oldClear[d] ?? []);
   save();
   const filled = await fillGaps(saved);
   if (filled) { save(); console.log(`Filled ${filled} missing nights`); }
@@ -85,8 +96,10 @@ for (let y = 2026, m = 1; ; m === 12 ? (y++, m = 1) : m++) {
   if (have < 25 || saved.nights.at(-1).startsWith(t)) break;
   months.push(t);
 }
+const past = JSON.parse(fs.readFileSync('mills-hotspots.json'));
+const allSpots = [...past.spots, ...saved.spots], allClear = [...past.clear, ...saved.clear];
 const heat = Object.fromEntries(names.map(m => [m, Array(months.length).fill(0)]));
-for (const [mill, date, mw] of [...JSON.parse(fs.readFileSync('mills-hotspots.json')), ...saved.spots]) {
+for (const [mill, date, mw] of allSpots) {
   const i = months.indexOf(date.slice(0, 7));
   if (i >= 0) heat[mill][i] += mw;
 }
@@ -141,7 +154,14 @@ for (const limit of [40, 50]) {
   const all = mills.flatMap(m => m.rules[limit].alerts.map(a => `  ${m.name}: ${months[a.start]} to ${a.end ? months[a.end] : 'still low'} - ${a.why ?? 'no known cause'}`));
   console.log(`Alerts below ${limit}% of normal:\n${all.join('\n')}`);
 }
-const data = JSON.stringify({ months, mills, map, recent }).replace(/</g, '\\u003c');
+const stops = names.flatMap(id => suddenStops(id, allSpots, allClear).map(s => {
+  const hit = STOPS.find(([m, from, to]) => m === id && s.from >= from && s.from <= to);
+  // Mills usually take planned maintenance in the fall, so a stop then is less of a surprise.
+  return { id, ...s, fall: ['09', '10', '11'].includes(s.from.slice(5, 7)), why: hit?.[3] ?? null, url: hit?.[4] ?? null };
+})).sort((a, b) => b.from.localeCompare(a.from));
+console.log(`Sudden stops: ${stops.length}, ${stops.filter(s => s.fall).length} starting September to November`);
+for (const s of stops) if (!s.back) console.log(`DARK NOW: ${INFO[s.id][0]} since ${s.from}`);
+const data = JSON.stringify({ months, mills, map, recent, stops }).replace(/</g, '\\u003c');
 fs.writeFileSync('detector.html', fs.readFileSync('detector.template.html', 'utf8').replace('/*DATA*/null', () => data));
 console.log(`${new Date().toISOString()} wrote detector.html; ${nights.length} saved nights in the last 90 days, latest ${latest}`);
 for (const m of mills) if (m.rules[50].now !== null && m.rules[50].now < 50) console.log(`LOW NOW: ${m.name} at ${m.rules[50].now}% of normal`);

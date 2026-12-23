@@ -1,6 +1,6 @@
 // Downloads any nights missing from saved-nights.json since January 2026, using the free NASA key in nasa-key.txt.
 import fs from 'node:fs';
-import { MILLS, millAt } from './mills.mjs';
+import { collect, MILLS } from './mills.mjs';
 
 const KEY_FILE = 'nasa-key.txt';
 const API = 'https://firms.modaps.eosdis.nasa.gov/api';
@@ -30,7 +30,7 @@ export async function fillGaps(saved) {
   }
 
   const boxes = Object.values(MILLS);
-  const area = [Math.min(...boxes.map(b => b[0])), Math.min(...boxes.map(b => b[1])), Math.max(...boxes.map(b => b[2])), Math.max(...boxes.map(b => b[3]))].join();
+  const area = [Math.min(...boxes.map(b => b[0])) - 0.6, Math.min(...boxes.map(b => b[1])) - 0.5, Math.max(...boxes.map(b => b[2])) + 0.6, Math.max(...boxes.map(b => b[3])) + 0.5].map(v => v.toFixed(3)).join();
   const range = Object.fromEntries((await csv(`data_availability/csv/${key}/ALL`)).map(s => [s.data_id, s]));
   const jobs = [];
   for (const sat of ['VIIRS_NOAA20', 'VIIRS_NOAA21']) { // the same two satellites as the weekly feed
@@ -40,16 +40,17 @@ export async function fillGaps(saved) {
       for (const d of days) if (d >= until) { jobs.push({ source, start: d, last: days.at(-1) }); until = addDays(d, 5); } // 5 days is NASA's limit per request
     }
   }
-  const wanted = new Set(missing), found = new Set(), spots = [];
+  const wanted = new Set(missing), found = new Set(), collected = collect();
   await Promise.all(Array.from({ length: 6 }, async () => {
     for (let j; (j = jobs.pop());) for (const r of await csv(`area/csv/${key}/${j.source}/${area}/5/${j.start}`)) {
       if (r.daynight !== 'N' || !wanted.has(r.acq_date) || r.acq_date > j.last) continue;
       found.add(r.acq_date);
-      const mill = millAt(+r.latitude, +r.longitude);
-      if (mill) spots.push([mill, r.acq_date, +r.frp]);
+      collected.add(+r.latitude, +r.longitude, r.acq_date, +r.frp);
     }
   }));
+  const { spots, clear } = collected.result();
   saved.nights = [...saved.nights, ...found].sort();
+  saved.clear = [...saved.clear, ...clear].sort((a, b) => a[1].localeCompare(b[1]));
   saved.spots = [...saved.spots, ...spots].sort((a, b) => a[1].localeCompare(b[1]));
   return found.size;
 }
