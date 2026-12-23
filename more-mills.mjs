@@ -1,4 +1,4 @@
-// Does night heat at 17 US steel mills track steel output, and does it catch other known changes?
+// Does night heat at US steel mills track steel output, and does it catch other known changes?
 // Run: node more-mills.mjs   (first run streams about 420 MB from NASA and keeps only rows near the mills)
 import assert from 'node:assert';
 import fs from 'node:fs';
@@ -53,7 +53,7 @@ const perNight = (m, t) => { const c = cell[`${m} ${t}`]; return c ? c.mw / c.ni
 const yoy = f => months.slice(12).map((t, i) => Math.log(f(t) / f(months[i])));
 const steel = yoy(t => output[t]);
 const always = names.filter(m => m !== 'sinton'); // Sinton was still being built in 2021
-const sets = { 'all 16 mills': always, 'without Granite City and Dearborn': always.filter(m => m !== 'graniteCity' && m !== 'dearborn') };
+const sets = { [`all ${always.length} mills`]: always, 'without Granite City and Dearborn': always.filter(m => m !== 'graniteCity' && m !== 'dearborn') };
 console.log('Link between yearly change in heat and in Federal Reserve steel output, 48 months (1 = perfect, 0 = none):');
 const res = {};
 for (const [label, set] of Object.entries(sets)) for (const [kind, f] of [['total heat', total], ['heat per seen night', perNight]]) {

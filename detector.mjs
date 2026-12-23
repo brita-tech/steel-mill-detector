@@ -3,26 +3,16 @@
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { fillGaps } from './fill-gaps.mjs';
-import { collect, MILLS, names } from './mills.mjs';
+import { collect, INFO, MILLS, names } from './mills.mjs';
 import { suddenStops } from './sudden.mjs';
 
-const INFO = {
-  gary: ['Gary Works', 'Gary, Indiana'], indianaHarbor: ['Indiana Harbor', 'East Chicago, Indiana'],
-  burnsHarbor: ['Burns Harbor', 'Burns Harbor, Indiana'], cleveland: ['Cleveland Works', 'Cleveland, Ohio'],
-  middletown: ['Middletown Works', 'Middletown, Ohio'], graniteCity: ['Granite City Works', 'Granite City, Illinois'],
-  braddock: ['Edgar Thomson', 'Braddock, Pennsylvania'], dearborn: ['Dearborn Works', 'Dearborn, Michigan'],
-  butler: ['Butler', 'Butler, Indiana'], crawfordsville: ['Crawfordsville', 'Crawfordsville, Indiana'],
-  berkeley: ['Berkeley', 'Huger, South Carolina'], decatur: ['Decatur', 'Decatur, Alabama'],
-  columbus: ['Columbus', 'Columbus, Mississippi'], osceola: ['Big River', 'Osceola, Arkansas'],
-  hickman: ['Hickman and Yamato', 'Blytheville, Arkansas'], delta: ['North Star', 'Delta, Ohio'],
-  sinton: ['Sinton', 'Sinton, Texas'],
-};
 // Changes confirmed in news reports. An alert that starts inside one of these spans counts as explained.
 const EVENTS = [
   ['graniteCity', '2023-09', '2026-03', 'Furnace idled in fall 2023, restarted March 30, 2026', 'https://www.aist.org/u-s-steel-resumes-operations-on-granite-city-works%E2%80%99-blast-furnace-b'],
   ['dearborn', '2025-07', '2026-12', 'Furnace idled in July 2025', 'https://www.steelmarketupdate.com/2025/07/28/cliffs-confirms-cleveland-furnace-restart-dearborn-furnace-idling/'],
   ['cleveland', '2022-03', '2022-08', 'Furnace rebuild, March to August 2022', 'https://www.argusmedia.com/en/news-and-insights/latest-market-news/2301333-cliffs-cleveland-furnace-down-for-over-100-days'],
   ['cleveland', '2024-10', '2025-07', 'One furnace on standby from October 2024 to July 2025', 'https://www.steelmarketupdate.com/2025/03/25/cliffs-to-idle-dearborn-blast-furnace-and-restart-cleveland-furnace-by-july/'],
+  ['gallatin', '2021-11', '2022-01', 'Planned expansion shutdown from November 23, 2021', 'https://www.steelmarketupdate.com/2021/10/21/nucor-slates-extended-outage-at-gallatin-ceo-sees-in-green-steel'],
 ];
 // Short stops confirmed by a company or trade press: [mill, first day, last day, what happened, source].
 const STOPS = [
@@ -30,6 +20,9 @@ const STOPS = [
   ['crawfordsville', '2026-10-01', '2026-10-31', 'Planned 14-day maintenance in October 2026', 'https://www.fastmarkets.com/insights/fall-winter-outages-to-take-out-1-mln-tons-of-hrc-in-us-market/'],
   ['osceola', '2026-10-01', '2026-10-31', 'Planned 10-day maintenance in October 2026', 'https://www.fastmarkets.com/insights/fall-winter-outages-to-take-out-1-mln-tons-of-hrc-in-us-market/'],
   ['dearborn', '2025-07-01', '2025-12-31', 'Furnace idled in July 2025', 'https://www.steelmarketupdate.com/2025/07/28/cliffs-confirms-cleveland-furnace-restart-dearborn-furnace-idling/'],
+  ['gallatin', '2021-11-23', '2022-01-31', 'Planned expansion shutdown from November 23, 2021', 'https://www.steelmarketupdate.com/2021/10/21/nucor-slates-extended-outage-at-gallatin-ceo-sees-in-green-steel'],
+  ['axis', '2021-11-15', '2021-12-31', 'Planned three-week maintenance, late November to December 2021', 'https://www.steelmarketupdate.com/2021/06/26/ssab-plans-three-week-outage-at-alabama-plate-mill-in-november'],
+  ['muscatine', '2022-09-01', '2022-10-05', 'Planned maintenance, September to October 5, 2022', 'https://www.steelmarketupdate.com/2022/09/13/ssab-starts-maintenance-outage-at-iowa-plate-mill/'],
 ];
 const BACK = 0.75; // an alert ends when heat is back above 75% of normal
 const median = a => { const b = [...a].sort((x, y) => x - y), h = b.length >> 1; return b.length % 2 ? b[h] : (b[h - 1] + b[h]) / 2; };
@@ -123,12 +116,12 @@ if (!fs.existsSync('states.json')) {
   fs.writeFileSync('states.json', await r.text());
 }
 const topo = JSON.parse(fs.readFileSync('states.json'));
-const point = (lon, lat) => [(lon + 99.5) * 0.8 * 25, (44 - lat) * 25];
+const point = (lon, lat) => [(lon + 108) * 0.8 * 25, (44 - lat) * 25];
 const { scale, translate } = topo.transform;
 const map = topo.arcs.map(arc => {
   let x = 0, y = 0;
   const pts = arc.map(([dx, dy]) => [(x += dx) * scale[0] + translate[0], (y += dy) * scale[1] + translate[1]]);
-  if (!pts.some(([lon, lat]) => lon > -100 && lon < -76 && lat > 25 && lat < 45)) return '';
+  if (!pts.some(([lon, lat]) => lon > -109 && lon < -73 && lat > 25 && lat < 45)) return '';
   const px = pts.map(([lon, lat]) => point(lon, lat).map(Math.round).join(' '));
   return 'M' + px.filter((p, i) => p !== px[i - 1]).join('L');
 }).join('');

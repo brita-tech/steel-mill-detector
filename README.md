@@ -20,7 +20,9 @@ Needs Node 22 or newer. No packages to install.
 | `more-mills.mjs` | Does heat track national steel output? | No |
 | `sudden.mjs` | Can it catch short, sudden stops? | Yes, when the whole mill stops |
 
-`sudden.mjs` flags a normally hot mill that shows nothing for 4 visible nights in a row. On past data it flags the July 2023 breakdown at Sinton, Texas on July 6, one day before the company announced it. Most other stops start in the fall, when mills do planned maintenance.
+`sudden.mjs` flags a normally hot mill that shows nothing for 4 visible nights in a row. On past data it flags the July 2023 breakdown at Sinton, Texas on July 6, one day before the company announced it. That is hindsight: the rule was chosen with that case in view, and a weekly run would usually have shown it later. Most other stops start in the fall, when mills do planned maintenance.
+
+The page covers 42 mills. The rule was set on the first 17, then run unchanged on 25 more from EPA's plant list. Published outages at Gallatin, SSAB Alabama and SSAB Iowa match stops it found there. Most stops are still unconfirmed, and mills with few other hot spots nearby (such as Pueblo, Colorado) are often impossible to judge.
 
 It is good at whole-mill shutdowns. It missed a one-furnace rebuild at Gary Works in 2026. It is not a trading signal.
 
