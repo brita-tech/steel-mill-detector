@@ -10,6 +10,8 @@ Needs Node 22 or newer. No packages to install.
 2. Optional: put a free [NASA FIRMS key](https://firms.modaps.eosdis.nasa.gov/api/map_key/) in `nasa-key.txt` to fill in later nights.
 3. `node detector.mjs` saves the latest nights and writes `detector.html`. Run it daily to catch short stops quickly, and at least once a week so no nights are lost.
 
+On Windows, a notification appears once when a mill newly goes dark. Test it with `node notify.mjs`.
+
 ## What was tested
 
 | Script | Question | Answer |

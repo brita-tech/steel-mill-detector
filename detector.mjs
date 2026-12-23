@@ -4,6 +4,7 @@ import assert from 'node:assert';
 import fs from 'node:fs';
 import { fillGaps } from './fill-gaps.mjs';
 import { collect, INFO, MILLS, names } from './mills.mjs';
+import { notify } from './notify.mjs';
 import { suddenStops } from './sudden.mjs';
 
 // Changes confirmed in news reports. An alert that starts inside one of these spans counts as explained.
@@ -53,12 +54,20 @@ const SAVED = 'saved-nights.json';
 const saved = fs.existsSync(SAVED) ? JSON.parse(fs.readFileSync(SAVED)) : { nights: [], spots: [], clear: [] };
 const save = () => { fs.writeFileSync(SAVED + '.tmp', JSON.stringify(saved)); fs.renameSync(SAVED + '.tmp', SAVED); }; // swap in one step so a crash cannot damage it
 let feedError = null;
+async function feed([dir, code]) {
+  for (let i = 0; ; i++) {
+    try {
+      const r = await fetch(`https://firms.modaps.eosdis.nasa.gov/data/active_fire/${dir}/csv/${code}_VIIRS_C2_USA_contiguous_and_Hawaii_7d.csv`, { signal: AbortSignal.timeout(30000) });
+      if (!r.ok) throw new Error(`NASA feed ${r.status}`);
+      return (await r.text()).trim().split('\n').map(l => l.split(','));
+    } catch (e) {
+      if (i === 2) throw e;
+      await new Promise(done => setTimeout(done, [15000, 60000][i])); // the computer may have just woken up without Wi-Fi yet
+    }
+  }
+}
 try {
-  const feeds = await Promise.all([['noaa-20-viirs-c2', 'J1'], ['noaa-21-viirs-c2', 'J2']].map(async ([dir, code]) => {
-    const r = await fetch(`https://firms.modaps.eosdis.nasa.gov/data/active_fire/${dir}/csv/${code}_VIIRS_C2_USA_contiguous_and_Hawaii_7d.csv`, { signal: AbortSignal.timeout(30000) });
-    if (!r.ok) throw new Error(`NASA feed ${r.status}`);
-    return (await r.text()).trim().split('\n').map(l => l.split(','));
-  }));
+  const feeds = await Promise.all([['noaa-20-viirs-c2', 'J1'], ['noaa-21-viirs-c2', 'J2']].map(feed));
   assert.equal(feeds[0][0][5], 'acq_date');
   const rows = feeds.flatMap(f => f.slice(1)).filter(c => c[12].trim() === 'N');
   assert(rows.length > 100, 'NASA feed looks empty');
@@ -106,6 +115,8 @@ const since = latest && new Date(Date.parse(latest) - 89 * 864e5).toISOString().
 const nights = saved.nights.filter(d => d >= since);
 const liveHeat = Object.fromEntries(names.map(m => [m, saved.spots.filter(s => s[0] === m && s[1] >= since).reduce((t, s) => t + s[2], 0)]));
 const liveLevel = m => nights.length < NEED ? null : liveHeat[m] / median(names.filter(o => o !== m).map(o => liveHeat[o]));
+// How many of those nights each mill could be seen at all. Too few, and a low reading may only mean clouds.
+const seen = Object.fromEntries(names.map(m => [m, new Set([...saved.spots, ...saved.clear].filter(s => s[0] === m && s[1] >= since).map(s => s[1])).size]));
 const week = saved.nights.slice(-7);
 const recent = latest && { updated: latest, total: nights.length, need: NEED, of: week.length };
 
@@ -141,21 +152,22 @@ const mills = names.map(id => {
       }),
     }];
   }));
-  return { id, name: INFO[id][0], place: INFO[id][1], xy: point((w + e) / 2, (s + n) / 2).map(Math.round), rules, nights: recent && new Set(saved.spots.filter(s => s[0] === id && week.includes(s[1])).map(s => s[1])).size };
+  return { id, name: INFO[id][0], place: INFO[id][1], xy: point((w + e) / 2, (s + n) / 2).map(Math.round), rules, seen: seen[id], nights: recent && new Set(saved.spots.filter(s => s[0] === id && week.includes(s[1])).map(s => s[1])).size };
 });
-for (const limit of [40, 50]) {
-  const all = mills.flatMap(m => m.rules[limit].alerts.map(a => `  ${m.name}: ${months[a.start]} to ${a.end ? months[a.end] : 'still low'} - ${a.why ?? 'no known cause'}`));
-  console.log(`Alerts below ${limit}% of normal:\n${all.join('\n')}`);
-}
 const stops = names.flatMap(id => suddenStops(id, allSpots, allClear).map(s => {
   const hit = STOPS.find(([m, from, to]) => m === id && s.from >= from && s.from <= to);
   // Mills usually take planned maintenance in the fall, so a stop then is less of a surprise.
   return { id, ...s, fall: ['09', '10', '11'].includes(s.from.slice(5, 7)), why: hit?.[3] ?? null, url: hit?.[4] ?? null };
 })).sort((a, b) => b.from.localeCompare(a.from));
-console.log(`Sudden stops: ${stops.length}, ${stops.filter(s => s.fall).length} starting September to November`);
 for (const s of stops) if (!s.back) console.log(`DARK NOW: ${INFO[s.id][0]} since ${s.from}`);
-const data = JSON.stringify({ months, mills, map, recent, stops }).replace(/</g, '\\u003c');
+const data = JSON.stringify({ months, mills, map, recent, stops, built: new Date().toISOString() }).replace(/</g, '\\u003c');
 fs.writeFileSync('detector.html', fs.readFileSync('detector.template.html', 'utf8').replace('/*DATA*/null', () => data));
 console.log(`${new Date().toISOString()} wrote detector.html; ${nights.length} saved nights in the last 90 days, latest ${latest}`);
-for (const m of mills) if (m.rules[50].now !== null && m.rules[50].now < 50) console.log(`LOW NOW: ${m.name} at ${m.rules[50].now}% of normal`);
+for (const m of mills) if (m.rules[50].now !== null && m.rules[50].now < 50 && m.seen >= NEED) console.log(`LOW NOW: ${m.name} at ${m.rules[50].now}% of normal`);
+// Tell the user once about each mill that has newly gone dark.
+const told = new Set(saved.told), fresh = stops.filter(s => !s.back && !told.has(`${s.id} ${s.from}`));
+if (fresh.length && notify(`${fresh.map(s => INFO[s.id][0]).join(', ')} went dark`, 'No heat seen for at least 4 clear nights. It could be planned maintenance. Click to open the page.')) {
+  saved.told = [...told, ...fresh.map(s => `${s.id} ${s.from}`)];
+  save();
+}
 if (feedError) { console.error(`NASA feed failed: ${feedError}`); process.exitCode = 1; }
