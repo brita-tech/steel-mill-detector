@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Steel mill shutdown detector</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#221f1c);--ink:light-dark(#14110f,#f3efe9);--soft:light-dark(#5b554e,#b5ada3);--line:light-dark(#cdc8c0,#443f39);--hot:light-dark(#b02e17,#ff7a5c);--wash:light-dark(#f6ddd7,#4a231b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:auto;padding:clamp(20px,4vw,48px) max(16px,3vw)}
+h1{font-size:clamp(32px,5vw,50px);line-height:1.05;margin:0 0 12px;max-width:20ch;text-wrap:balance}h2{font-size:22px;margin:0 0 4px}p{margin:0 0 12px;max-width:68ch}
+.soft{color:var(--soft)}a{color:inherit}
+.panel{background:var(--panel);padding:clamp(16px,2.4vw,28px);margin-top:20px}
+.top{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,6fr);gap:28px}
+svg{display:block;width:100%}svg text{font:13px "Schibsted Grotesk",system-ui,sans-serif;fill:var(--soft)}
+.dot{fill:var(--panel);stroke:var(--ink);stroke-width:2;cursor:pointer}.dot.off{fill:var(--hot);stroke:var(--hot)}.dot.on{stroke-width:6}
+fieldset{border:0;margin:16px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 20px;align-items:center}legend{float:left;margin-right:20px;font-weight:600}
+label{min-height:44px;display:inline-flex;align-items:center;gap:8px;cursor:pointer}input{width:18px;height:18px;accent-color:var(--hot)}
+#read{min-height:3em;margin:8px 0}
+.mills{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:0 28px;margin-top:12px}
+.mills button{all:unset;box-sizing:border-box;cursor:pointer;display:grid;grid-template-columns:minmax(0,1fr) 110px;gap:0 12px;align-items:center;padding:10px 8px;border-top:1px solid var(--line);min-height:64px}
+.mills button:hover,.mills button[aria-pressed=true]{background:var(--bg)}:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.mills small{display:block;font-size:14px;color:var(--soft)}.low{color:var(--hot);font-weight:600}
+.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}th,td{text-align:left;padding:10px 14px 10px 0;border-top:1px solid var(--line);vertical-align:top}
+summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:600}
+@media(max-width:820px){.top{grid-template-columns:minmax(0,1fr)}#map{max-width:420px;margin:auto}}
+</style></head><body><main>
+<h1>Steel mill shutdown detector</h1>
+<p>NASA satellites record hot spots on the ground every night. This page flags any of 17 US steel mills whose night heat falls far below its own normal.</p>
+<fieldset><legend>Alert when heat drops below</legend>
+<label><input type="radio" name="limit" id="l50" value="50" checked>50% of normal (catches more)</label>
+<label><input type="radio" name="limit" id="l40" value="40">40% of normal (fewer false alarms)</label></fieldset>
+<section class="panel top">
+<div><svg id="map" viewBox="0 0 440 445" role="group" aria-label="Map of the mills"></svg><p class="soft"><span id="key"></span> Select a mill to see its history.</p></div>
+<div><h2 id="name"></h2><p class="soft" id="place"></p><svg id="chart" height="300" role="img" aria-label="Heat as a percent of normal by month"></svg><p id="read" aria-live="polite"></p>
+<details><summary>Show the numbers</summary><div class="scroll" style="max-height:260px"><table><thead><tr><th>3 months ending</th><th>Heat, % of normal</th></tr></thead><tbody id="nums"></tbody></table></div></details></div>
+</section>
+<section class="panel"><h2 id="count"></h2><p class="soft">An alert with no known cause may be a false alarm, or a real slowdown I found no news about.</p>
+<div class="scroll"><table><thead><tr><th>Mill</th><th>Alert began</th><th>Heat returned</th><th>What was happening</th></tr></thead><tbody id="alerts"></tbody></table></div></section>
+<section class="panel"><h2>All 17 mills</h2><p class="soft" id="recent"></p><div class="mills" id="mills"></div></section>
+<section class="panel"><h2>How to read this</h2>
+<p>Each mill's heat over three months is divided by the typical mill's, so clouds and seasons mostly cancel out. "Normal" is that mill's middle value over its last 12 months without an alert.</p>
+<p>Alerts can come two to three months after a shutdown. Partial slowdowns are often missed: Gary Works had <a href="https://www.ussteel.com/media/newsroom/-/blogs/u-s-steel-completes-350-million-gary-works-blast-furnace-14-reline-returns-furnace-to-service">its No. 14 furnace offline for a rebuild in 2026</a>, and no alert appeared. Live readings based on only 28 nights are jumpier than the history: in testing, about 1 in 20 looked low for no known reason. The 40% and 50% settings were chosen after looking at this same history, so expect more mistakes on new data. Heat did not track national steel output in testing, and this is not a trading signal.</p>
+<p class="soft">Heat data: NASA FIRMS, VIIRS satellites, since 2021. State outlines: us-atlas.</p></section>
+</main><script>{
+const D=/*DATA*/null;
+const $=i=>document.getElementById(i),M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const mon=i=>{const [y,m]=D.months[i].split('-');return M[m-1]+' '+y};
+const last=D.months.length-1;let limit=50,sel='dearborn',hover=null;
+const mill=()=>D.mills.find(m=>m.id===sel),live=!!D.recent&&D.recent.total>=D.recent.need,isLow=m=>live?m.rules[limit].now<limit:m.rules[limit].alerts.some(a=>a.end===null);
+function chart(){
+  const s=$('chart'),W=s.clientWidth,H=300,L=46,R=10,T=14,B=28,m=mill(),r=m.rules[limit].ratio,first=11;
+  if(!W)return;
+  const top=Math.max(150,Math.ceil(Math.max(...r.filter(v=>v!==null))/50)*50);
+  const x=i=>L+(i-first)*(W-L-R)/(last-first),y=v=>T+(1-v/top)*(H-T-B),step=top>300?100:50;
+  let h='';
+  for(const a of m.rules[limit].alerts)h+=`<rect x="${x(a.start)}" y="${T}" width="${Math.max(3,x(a.end??last)-x(a.start))}" height="${H-T-B}" fill="var(--wash)"/>`;
+  for(let v=0;v<=top;v+=step)h+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end">${v}%</text>`;
+  h+=`<line x1="${L}" x2="${W-R}" y1="${y(limit)}" y2="${y(limit)}" stroke="var(--hot)" stroke-width="1.5" stroke-dasharray="5 4"/>`;
+  D.months.forEach((d,i)=>{if(i>first&&d.endsWith('-01'))h+=`<text x="${x(i)}" y="${H-8}" text-anchor="middle">${d.slice(0,4)}</text>`});
+  let p='',pen=false;r.forEach((v,i)=>{if(v===null){pen=false;return}p+=(pen?'L':'M')+x(i)+' '+y(v);pen=true});
+  h+=`<path d="${p}" fill="none" stroke="var(--ink)" stroke-width="2" stroke-linejoin="round"/>`;
+  if(hover!==null&&r[hover]!==null)h+=`<line x1="${x(hover)}" x2="${x(hover)}" y1="${T}" y2="${H-B}" stroke="var(--soft)"/><circle cx="${x(hover)}" cy="${y(r[hover])}" r="5" fill="var(--ink)" stroke="var(--panel)" stroke-width="2"/>`;
+  s.innerHTML=h;
+  s.onpointermove=e=>{const i=Math.max(first,Math.min(last,Math.round(first+(e.clientX-s.getBoundingClientRect().left-L)*(last-first)/(W-L-R))));if(i!==hover){hover=i;chart()}};
+  s.onpointerleave=()=>{hover=null;chart()};
+  const i=hover??last;
+  $('read').textContent=r[i]===null?`${mon(i)}: not enough history yet.`:`Three months ending ${mon(i)}: ${r[i]}% of normal heat. The dashed line is the ${limit}% alert level; shaded months are under alert.`;
+}
+function spark(m){
+  const r=m.rules[limit].ratio,x=i=>(i-11)*110/(last-11),y=v=>30-Math.min(v,200)/200*28;let p='',pen=false;
+  r.forEach((v,i)=>{if(v===null){pen=false;return}p+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);pen=true});
+  return `<svg viewBox="0 0 110 32" height="32" aria-hidden="true"><path d="M0 16H110" stroke="var(--line)"/><path d="${p}" fill="none" stroke="var(${isLow(m)?'--hot':'--ink'})" stroke-width="2"/></svg>`;
+}
+function draw(){
+  const m=mill();$('name').textContent=m.name;$('place').textContent=m.place;
+  $('map').innerHTML=`<path d="${D.map}" fill="none" stroke="var(--line)" stroke-width="1.2"/>`+D.mills.map(k=>`<circle class="dot${isLow(k)?' off':''}${k.id===sel?' on':''}" data-id="${k.id}" cx="${k.xy[0]}" cy="${k.xy[1]}" r="7"><title>${k.name}</title></circle>`).join('');
+  $('key').textContent=live?'Filled red: heat is low now.':`Filled red: heat still low in ${mon(last)}.`;
+  $('nums').innerHTML=m.rules[limit].ratio.map((v,i)=>v===null?'':`<tr><td>${mon(i)}</td><td>${v}%</td></tr>`).reverse().join('');
+  const al=D.mills.flatMap(k=>k.rules[limit].alerts.map(a=>({...a,k}))).sort((a,b)=>b.start-a.start);
+  $('count').textContent=`${al.length} alerts, ${al.filter(a=>a.why).length} matching a known shutdown`;
+  $('alerts').innerHTML=al.map(a=>`<tr><td>${a.k.name}</td><td>${mon(a.start)}</td><td>${a.end===null?'Not by '+mon(last):mon(a.end)}</td><td>${a.why?`<a href="${a.url}">${a.why}</a>`:'<span class="low">No known cause</span>'}</td></tr>`).join('');
+  const n=D.recent;
+  $('recent').textContent=n?`Latest satellite night: ${n.updated}. `+(live?`Live readings use the ${n.total} nights saved in the last 90 days.`:`Live readings start after ${n.need} saved nights; ${n.total} so far.`)+' A mill seen on few nights may just have been under clouds.':'No recent nights saved yet.';
+  $('mills').innerHTML=D.mills.map(k=>`<button type="button" data-id="${k.id}" aria-pressed="${k.id===sel}"><span><b>${k.name}</b><small>${isLow(k)?'<span class="low">Low heat</span>':'Normal range'}, ${live?`${k.rules[limit].now}% of normal now`:`${k.rules[limit].ratio[last]}% in ${mon(last)}`}${n?`<br>Seen hot on ${k.nights} of the last ${n.of} nights`:''}</small></span>${spark(k)}</button>`).join('');
+  chart();
+}
+const pick=e=>{const b=e.target.closest('[data-id]');if(!b)return;const inList=e.currentTarget.id==='mills';sel=b.dataset.id;hover=null;draw();if(inList){$('mills').querySelector(`[data-id=${sel}]`).focus({preventScroll:true});$('name').scrollIntoView({block:'center'})}};
+$('map').addEventListener('click',pick);$('mills').addEventListener('click',pick);
+document.querySelectorAll('[name=limit]').forEach(r=>r.addEventListener('change',()=>{limit=+r.value;draw()}));
+const ro=new ResizeObserver(chart);ro.observe($('chart'));draw();
+}</script></body></html>

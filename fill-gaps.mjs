@@ -1,0 +1,55 @@
+// Downloads any nights missing from saved-nights.json since January 2026, using the free NASA key in nasa-key.txt.
+import fs from 'node:fs';
+import { MILLS, millAt } from './mills.mjs';
+
+const KEY_FILE = 'nasa-key.txt';
+const API = 'https://firms.modaps.eosdis.nasa.gov/api';
+const addDays = (d, n) => new Date(Date.parse(d) + n * 864e5).toISOString().slice(0, 10);
+
+export async function fillGaps(saved) {
+  if (!fs.existsSync(KEY_FILE)) return 0;
+  const key = fs.readFileSync(KEY_FILE, 'utf8').trim();
+  const have = new Set(saved.nights);
+  const missing = [];
+  for (let d = '2026-01-01'; d < saved.nights.at(-1); d = addDays(d, 1)) if (!have.has(d)) missing.push(d);
+  if (!missing.length) return 0;
+
+  async function csv(path) {
+    for (let i = 0; ; i++) {
+      try {
+        const r = await fetch(`${API}/${path}`, { signal: AbortSignal.timeout(30000) });
+        const text = await r.text();
+        if (!r.ok || !/^(latitude|data_id),/.test(text)) throw new Error(`NASA key service answered ${r.status}: ${text.slice(0, 80)}`);
+        const [head, ...rows] = text.trim().split(/\r?\n/).map(l => l.split(','));
+        return rows.map(r => Object.fromEntries(head.map((h, j) => [h, r[j]])));
+      } catch (e) {
+        if (i === 2) throw new Error(e.message.replaceAll(key, '[key]'));
+        await new Promise(res => setTimeout(res, 2000 * (i + 1)));
+      }
+    }
+  }
+
+  const boxes = Object.values(MILLS);
+  const area = [Math.min(...boxes.map(b => b[0])), Math.min(...boxes.map(b => b[1])), Math.max(...boxes.map(b => b[2])), Math.max(...boxes.map(b => b[3]))].join();
+  const range = Object.fromEntries((await csv(`data_availability/csv/${key}/ALL`)).map(s => [s.data_id, s]));
+  const jobs = [];
+  for (const sat of ['VIIRS_NOAA20', 'VIIRS_NOAA21']) { // the same two satellites as the weekly feed
+    const final = range[`${sat}_SP`].max_date; // checked data up to here, quick data after
+    for (const [source, days] of [[`${sat}_SP`, missing.filter(d => d <= final)], [`${sat}_NRT`, missing.filter(d => d > final)]]) {
+      let until = '';
+      for (const d of days) if (d >= until) { jobs.push({ source, start: d, last: days.at(-1) }); until = addDays(d, 5); } // 5 days is NASA's limit per request
+    }
+  }
+  const wanted = new Set(missing), found = new Set(), spots = [];
+  await Promise.all(Array.from({ length: 6 }, async () => {
+    for (let j; (j = jobs.pop());) for (const r of await csv(`area/csv/${key}/${j.source}/${area}/5/${j.start}`)) {
+      if (r.daynight !== 'N' || !wanted.has(r.acq_date) || r.acq_date > j.last) continue;
+      found.add(r.acq_date);
+      const mill = millAt(+r.latitude, +r.longitude);
+      if (mill) spots.push([mill, r.acq_date, +r.frp]);
+    }
+  }));
+  saved.nights = [...saved.nights, ...found].sort();
+  saved.spots = [...saved.spots, ...spots].sort((a, b) => a[1].localeCompare(b[1]));
+  return found.size;
+}
