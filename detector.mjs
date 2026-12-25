@@ -28,25 +28,34 @@ const STOPS = [
 const BACK = 0.75; // an alert ends when heat is back above 75% of normal
 const median = a => { const b = [...a].sort((x, y) => x - y), h = b.length >> 1; return b.length % 2 ? b[h] : (b[h - 1] + b[h]) / 2; };
 
-// level[i] = mill heat over 3 months divided by the typical mill, which cancels clouds and seasons.
-// Normal = median of the last 12 months without an alert, so a long shutdown never becomes the new normal.
+// level[i] = mill heat per visible night over 3 months, divided by the typical mill. Null when it was seen on too few nights.
+// Heat is compared with the last 12 months and with the same season in earlier years, and only counts as low if both say so.
+// Months under an alert are left out of both, so a long shutdown never becomes the new normal.
 function detect(level, limit) {
   const normal = [], ratio = [], alerts = [];
   let open = null;
+  const compare = (v, i) => {
+    if (v === null || normal.length < 10) return null;
+    const season = normal.filter(j => i - j >= 9 && [0, 1, 11].includes((i - j) % 12));
+    const usual = [normal.slice(-12), ...(season.length >= 2 ? [season] : [])].map(js => median(js.map(j => level[j])));
+    return v / Math.min(...usual);
+  };
   level.forEach((v, i) => {
-    const r = v !== null && normal.length >= 10 ? v / median(normal.slice(-12)) : null;
+    const r = compare(v, i);
     ratio.push(r);
     if (r !== null && !open && r < limit) alerts.push(open = { start: i, end: null });
     else if (r !== null && open && r > BACK) { open.end = i; open = null; }
-    if (v > 0 && !open) normal.push(v);
+    if (v > 0 && !open) normal.push(i);
   });
-  return { ratio, alerts, normal: median(normal.slice(-12)) };
+  return { ratio, alerts, compare };
 }
 {
   const up = Array(12).fill(1);
   const { alerts } = detect([...up, ...Array(20).fill(0.1), 1, 1], 0.4);
   assert.deepEqual(alerts, [{ start: 12, end: 32 }]);
   assert.deepEqual(detect([...up, 0.6, 1], 0.4).alerts, []);
+  assert.equal(detect([...Array(12).fill(1), 0.6, 0.6, 0.6, ...Array(9).fill(1.6), 0.6], 0.5).alerts.length, 0); // a dip that comes back every winter is normal
+  assert.equal(detect([...up, null, 0.1], 0.4).alerts[0].start, 13); // a month too cloudy to judge is skipped
 }
 
 // NASA's open feed only holds about a week, so every run adds it to saved-nights.json, which cannot be downloaded again.
@@ -105,18 +114,27 @@ for (const [mill, date, mw] of allSpots) {
   const i = months.indexOf(date.slice(0, 7));
   if (i >= 0) heat[mill][i] += mw;
 }
-const three = (m, i) => heat[m][i] + heat[m][i - 1] + heat[m][i - 2];
-const level = m => months.map((_, i) => i < 2 ? null : three(m, i) / median(names.filter(o => o !== m).map(o => three(o, i))));
+// Nights each mill could be seen at all: it was hot, or other hot spots nearby were visible.
+const seenNights = Object.fromEntries(names.map(m => [m, new Set()]));
+for (const [mill, date] of [...allSpots, ...allClear]) seenNights[mill].add(date);
+const NEED = 28; // fewer visible nights than this, and a low reading may only mean clouds
+const perNight = (mw, count) => count < NEED ? null : mw / count;
+const typical = (m, of) => median(names.filter(o => o !== m).map(of).filter(v => v !== null));
+const visible = Object.fromEntries(names.map(m => [m, Array(months.length).fill(0)]));
+for (const m of names) for (const d of seenNights[m]) if (months.includes(d.slice(0, 7))) visible[m][months.indexOf(d.slice(0, 7))]++;
+const sum3 = (a, i) => a[i] + a[i - 1] + a[i - 2];
+const three = (m, i) => perNight(sum3(heat[m], i), sum3(visible[m], i));
+const level = m => months.map((_, i) => i < 2 || three(m, i) === null ? null : three(m, i) / typical(m, o => three(o, i)));
 
 // Live reading: heat over the saved nights in the last 90 days, once there are at least 28 of them.
-const NEED = 28;
 const latest = saved.nights.at(-1) ?? null;
 const since = latest && new Date(Date.parse(latest) - 89 * 864e5).toISOString().slice(0, 10);
 const nights = saved.nights.filter(d => d >= since);
 const liveHeat = Object.fromEntries(names.map(m => [m, saved.spots.filter(s => s[0] === m && s[1] >= since).reduce((t, s) => t + s[2], 0)]));
-const liveLevel = m => nights.length < NEED ? null : liveHeat[m] / median(names.filter(o => o !== m).map(o => liveHeat[o]));
-// How many of those nights each mill could be seen at all. Too few, and a low reading may only mean clouds.
-const seen = Object.fromEntries(names.map(m => [m, new Set([...saved.spots, ...saved.clear].filter(s => s[0] === m && s[1] >= since).map(s => s[1])).size]));
+const seen = Object.fromEntries(names.map(m => [m, [...seenNights[m]].filter(d => d >= since).length]));
+const livePerNight = m => perNight(liveHeat[m], seen[m]);
+const liveLevel = m => nights.length < NEED || livePerNight(m) === null ? null : livePerNight(m) / typical(m, livePerNight);
+const liveMonth = latest && (latest.slice(0, 4) - 2021) * 12 + +latest.slice(5, 7) - 1; // same numbering as months
 const week = saved.nights.slice(-7);
 const recent = latest && { updated: latest, total: nights.length, need: NEED, of: week.length };
 
@@ -141,10 +159,10 @@ const mills = names.map(id => {
   const [w, s, e, n] = MILLS[id];
   const l = level(id);
   const rules = Object.fromEntries([40, 50].map(limit => {
-    const { ratio, alerts, normal } = detect(l, limit / 100);
-    const now = liveLevel(id);
+    const { ratio, alerts, compare } = detect(l, limit / 100);
+    const now = compare(liveLevel(id), liveMonth);
     return [limit, {
-      now: now === null ? null : Math.round(100 * now / normal),
+      now: now === null ? null : Math.round(100 * now),
       ratio: ratio.map(r => r === null ? null : Math.round(r * 100)),
       alerts: alerts.map(a => {
         const hit = EVENTS.find(([m, from, to]) => m === id && months[a.start] >= from && months[a.start] <= to);
@@ -163,7 +181,7 @@ for (const s of stops) if (!s.back) console.log(`DARK NOW: ${INFO[s.id][0]} sinc
 const data = JSON.stringify({ months, mills, map, recent, stops }).replace(/</g, '\\u003c');
 fs.writeFileSync('detector.html', fs.readFileSync('detector.template.html', 'utf8').replace('/*DATA*/null', () => data));
 console.log(`${new Date().toISOString()} wrote detector.html; ${nights.length} saved nights in the last 90 days, latest ${latest}`);
-for (const m of mills) if (m.rules[50].now !== null && m.rules[50].now < 50 && m.seen >= NEED) console.log(`LOW NOW: ${m.name} at ${m.rules[50].now}% of normal`);
+for (const m of mills) if (m.rules[50].now !== null && m.rules[50].now < 50) console.log(`LOW NOW: ${m.name} at ${m.rules[50].now}% of normal`);
 // Tell the user once about each mill that has newly gone dark.
 const told = new Set(saved.told), fresh = stops.filter(s => !s.back && !told.has(`${s.id} ${s.from}`));
 if (fresh.length && notify(`${fresh.map(s => INFO[s.id][0]).join(', ')} went dark`, 'No heat seen for at least 4 clear nights. It could be planned maintenance. Click to open the page.')) {

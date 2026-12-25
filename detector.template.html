@@ -64,7 +64,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <label><input type="checkbox" id="known">Only confirmed</label><label id="falllabel"><input type="checkbox" id="fall">Hide September to November</label><label><input type="checkbox" id="mine"><span id="minelabel"></span></label></div>
 <div class="scroll"><table><thead><tr><th>Mill</th><th id="h1"></th><th id="h2"></th><th>What was happening</th></tr></thead><tbody id="past"></tbody></table></div></section>
 <section><h2>How to read this</h2>
-<p>NASA satellites record hot spots on the ground every night. Each mill's heat over three months is divided by the typical mill's, so clouds and seasons mostly cancel out. "Normal" is that mill's middle value over its last 12 months without an alert.</p>
+<p>NASA satellites record hot spots on the ground every night. Each mill's heat over three months is averaged over the nights it could be seen through the clouds, then divided by the typical mill's. That is compared with the mill's own last 12 months and with the same season in earlier years. It counts as low only when both say so. "Normal" is the lower of the two and leaves out months under an alert, so healthy mills often read above 100%.</p>
 <p>A sudden stop means a mill that is normally hot showed nothing for 4 nights in a row while other hot spots nearby were visible. It usually takes about a week to show up here. It only works when the whole mill stops.</p>
 <p>Long drops can take two to three months to show. Partial slowdowns are often missed: Gary Works had <a href="https://www.ussteel.com/media/newsroom/-/blogs/u-s-steel-completes-350-million-gary-works-blast-furnace-14-reline-returns-furnace-to-service">its No. 14 furnace offline for a rebuild in 2026</a>, and no alert appeared. Live readings based on only 28 nights are jumpier than the history: in testing, about 1 in 20 looked low for no known reason. The 40% and 50% settings were chosen after looking at this same history, so expect more mistakes on new data. Heat did not track national steel output in testing, and this is not a trading signal.</p>
 <p class="soft">Heat data: NASA FIRMS, VIIRS satellites, since 2021. State outlines: us-atlas.</p></section>
@@ -98,7 +98,7 @@ function chart(){
   s.onpointermove=e=>{const i=Math.max(first,Math.min(last,Math.round(first+(e.clientX-s.getBoundingClientRect().left-L)*(last-first)/(W-L-R))));if(i!==hover){hover=i;chart()}};
   s.onpointerleave=()=>{hover=null;chart()};
   const i=hover??last;
-  $('read').textContent=r[i]===null?`${mon(i)}: not enough history yet.`:`Three months ending ${mon(i)}: ${r[i]}% of normal. Shaded months were under alert; the dashed line is the ${limit}% level.`;
+  $('read').textContent=r[i]===null?`${mon(i)}: ${byId[sel].rules[limit].ratio.slice(0,i).some(v=>v!==null)?"too cloudy to judge":"not enough history yet"}.`:`Three months ending ${mon(i)}: ${r[i]}% of normal. Shaded months were under alert; the dashed line is the ${limit}% level.`;
 }
 function spark(m){
   const r=m.rules[limit].ratio,x=i=>(i-first)*110/(last-first),y=v=>30-Math.min(v,200)/200*28;let p='',pen=false;
@@ -125,7 +125,7 @@ function past(){
   const L=all.filter(s=>(!$('known').checked||s.why)&&(!stops||!$('fall').checked||!s.fall)&&(!$('mine').checked||s.id===sel));
   $('falllabel').hidden=!stops;$('falllabel').style.display=stops?'':'none';
   $('pastcount').textContent=`${L.length}${L.length<all.length?` of ${all.length}`:''} ${stops?'sudden stops':'long drops'} since 2021, ${L.filter(s=>s.why).length} confirmed`;
-  $('pasthelp').textContent=stops?'Most start between September and November, when mills usually do planned maintenance.':'Treat one with no known cause as a likely false alarm. Most of them begin between December and March, when clouds hide mills for weeks.';
+  $('pasthelp').textContent=stops?'Most start between September and November, when mills usually do planned maintenance.':'Treat one with no known cause as a likely false alarm. Winter clouds still cause some of them.';
   $('h1').textContent=stops?'Went dark':'Alert began';$('h2').textContent=stops?'Heat seen again':'Heat returned';
   $('past').innerHTML=L.map(s=>`<tr><td><button type="button" class="link" data-id="${s.id}">${byId[s.id].name}</button></td><td>${s.a}</td><td>${s.b??`<span class="is-low">${stops?'Still dark':'Still low'}</span>`}</td><td>${s.why?`<a href="${s.url}" target="_blank" rel="noopener">${s.why}</a>`:!stops?'No known cause':s.fall?'Unconfirmed, usual maintenance season':'Unconfirmed, outside maintenance season'}</td></tr>`).join('')||'<tr><td colspan="4">Nothing matches these filters.</td></tr>';
 }
