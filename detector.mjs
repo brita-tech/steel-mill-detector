@@ -7,6 +7,17 @@ import { collect, INFO, MILLS, names } from './mills.mjs';
 import { notify } from './notify.mjs';
 import { suddenStops } from './sudden.mjs';
 
+// Why an unconfirmed stop may have been planned. Mills usually do maintenance from September to November. From 2021 to 2026
+// they were dark on 29% of visible nights from December 23 to 27, against 12% earlier in December.
+function season({ from, found }) {
+  const christmas = `${from.slice(0, 4)}-12-25`;
+  if (['09', '10', '11'].includes(from.slice(5, 7))) return 'fall';
+  return from >= `${from.slice(0, 4)}-12-15` && from <= christmas && found >= christmas ? 'holiday' : null;
+}
+assert.equal(season({ from: '2026-12-21', found: '2026-12-25' }), 'holiday');
+assert.equal(season({ from: '2022-12-13', found: '2022-12-17' }), null); // over before Christmas
+assert.equal(season({ from: '2024-10-01', found: '2024-10-05' }), 'fall');
+
 // Changes confirmed in news reports. An alert that starts inside one of these spans counts as explained.
 const EVENTS = [
   ['graniteCity', '2023-09', '2026-03', 'Furnace idled in fall 2023, restarted March 30, 2026', 'https://www.aist.org/u-s-steel-resumes-operations-on-granite-city-works%E2%80%99-blast-furnace-b'],
@@ -176,8 +187,7 @@ const mills = names.map(id => {
 });
 const stops = names.flatMap(id => suddenStops(id, allSpots, allClear).map(s => {
   const hit = STOPS.find(([m, from, to]) => m === id && s.from >= from && s.from <= to);
-  // Mills usually take planned maintenance in the fall, so a stop then is less of a surprise.
-  return { id, ...s, fall: ['09', '10', '11'].includes(s.from.slice(5, 7)), why: hit?.[3] ?? null, url: hit?.[4] ?? null };
+  return { id, ...s, season: season(s), why: hit?.[3] ?? null, url: hit?.[4] ?? null };
 })).sort((a, b) => b.from.localeCompare(a.from));
 const data = JSON.stringify({ months, mills, map, recent, stops }).replace(/</g, '\\u003c');
 fs.writeFileSync('detector.html', fs.readFileSync('detector.template.html', 'utf8').replace('/*DATA*/null', () => data));

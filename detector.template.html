@@ -61,7 +61,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <div class="mills" id="mills"></div></section>
 <section><h2 id="pastcount"></h2><p class="soft" id="pasthelp"></p>
 <div class="bar"><fieldset><legend>Show</legend><label><input type="radio" name="kind" value="stops" checked>Sudden stops</label><label><input type="radio" name="kind" value="drops">Long drops</label></fieldset>
-<label><input type="checkbox" id="known">Only confirmed</label><label id="falllabel"><input type="checkbox" id="fall">Hide September to November</label><label><input type="checkbox" id="mine"><span id="minelabel"></span></label></div>
+<label><input type="checkbox" id="known">Only confirmed</label><label id="plannedlabel"><input type="checkbox" id="planned">Hide likely planned</label><label><input type="checkbox" id="mine"><span id="minelabel"></span></label></div>
 <div class="scroll"><table><thead><tr><th>Mill</th><th id="h1"></th><th id="h2"></th><th>What was happening</th></tr></thead><tbody id="past"></tbody></table></div></section>
 <section><h2>How to read this</h2>
 <p>NASA satellites record hot spots on the ground every night. Each mill's heat over three months is averaged over the nights it could be seen through the clouds, then divided by the typical mill's. That is compared with the mill's own last 12 months and with the same season in earlier years. It counts as low only when both say so. "Normal" is the lower of the two and leaves out months under an alert, so healthy mills often read above 100%.</p>
@@ -122,12 +122,12 @@ function list(){
 function past(){
   const stops=document.querySelector('[name=kind]:checked').value==='stops';
   const all=stops?D.stops.map(s=>({...s,a:day(s.from),b:s.back?day(s.back):null})):D.mills.flatMap(k=>k.rules[limit].alerts.map(a=>({...a,id:k.id,a:mon(a.start),b:a.end===null?null:mon(a.end)}))).sort((a,b)=>b.start-a.start);
-  const L=all.filter(s=>(!$('known').checked||s.why)&&(!stops||!$('fall').checked||!s.fall)&&(!$('mine').checked||s.id===sel));
-  $('falllabel').hidden=!stops;$('falllabel').style.display=stops?'':'none';
+  const L=all.filter(s=>(!$('known').checked||s.why)&&(!stops||!$('planned').checked||!s.season)&&(!$('mine').checked||s.id===sel));
+  $('plannedlabel').hidden=!stops;$('plannedlabel').style.display=stops?'':'none';
   $('pastcount').textContent=`${L.length}${L.length<all.length?` of ${all.length}`:''} ${stops?'sudden stops':'long drops'} since 2021, ${L.filter(s=>s.why).length} confirmed`;
-  $('pasthelp').textContent=stops?'Most start between September and November, when mills usually do planned maintenance.':'Treat one with no known cause as a likely false alarm. Winter clouds still cause some of them.';
+  $('pasthelp').textContent=stops?'Most start between September and November, when mills usually do planned maintenance. "Likely planned" is a guess from the date alone.':'Treat one with no known cause as a likely false alarm. Winter clouds still cause some of them.';
   $('h1').textContent=stops?'Went dark':'Alert began';$('h2').textContent=stops?'Heat seen again':'Heat returned';
-  $('past').innerHTML=L.map(s=>`<tr><td><button type="button" class="link" data-id="${s.id}">${byId[s.id].name}</button></td><td>${s.a}</td><td>${s.b??`<span class="is-low">${stops?'Still dark':'Still low'}</span>`}</td><td>${s.why?`<a href="${s.url}" target="_blank" rel="noopener">${s.why}</a>`:!stops?'No known cause':s.fall?'Unconfirmed, usual maintenance season':'Unconfirmed, outside maintenance season'}</td></tr>`).join('')||'<tr><td colspan="4">Nothing matches these filters.</td></tr>';
+  $('past').innerHTML=L.map(s=>`<tr><td><button type="button" class="link" data-id="${s.id}">${byId[s.id].name}</button></td><td>${s.a}</td><td>${s.b??`<span class="is-low">${stops?'Still dark':'Still low'}</span>`}</td><td>${s.why?`<a href="${s.url}" target="_blank" rel="noopener">${s.why}</a>`:!stops?'No known cause':s.season==='fall'?'Unconfirmed. Likely planned: usual maintenance season':s.season==='holiday'?'Unconfirmed. Likely planned: Christmas break':'Unconfirmed, at an unusual time'}</td></tr>`).join('')||'<tr><td colspan="4">Nothing matches these filters.</td></tr>';
 }
 function head(){
   const low=D.mills.filter(m=>state(m)==='low'),unsure=D.mills.filter(m=>state(m)==='unsure').length,ok=D.mills.length-low.length-unsure;
@@ -147,7 +147,7 @@ for(const [id,jump] of [['map',false],['mills',true],['past',true]])$(id).addEve
 $('map').addEventListener('pointerover',e=>{const id=e.target.closest('[data-id]')?.dataset.id??null;if(id!==point){point=id;map()}});
 $('map').addEventListener('pointerleave',()=>{point=null;map()});
 $('find').addEventListener('input',list);$('sort').addEventListener('change',list);
-for(const e of [...document.querySelectorAll('[name=kind]'),$('known'),$('fall'),$('mine')])e.addEventListener('change',past);
+for(const e of [...document.querySelectorAll('[name=kind]'),$('known'),$('planned'),$('mine')])e.addEventListener('change',past);
 document.querySelectorAll('[name=limit]').forEach(r=>{r.checked=+r.value===limit;r.addEventListener('change',()=>{limit=+r.value;store.set('limit',limit);draw()})});
 new ResizeObserver(chart).observe($('chart'));draw();
 }</script></body></html>
