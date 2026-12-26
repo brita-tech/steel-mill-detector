@@ -9,7 +9,7 @@
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Archivo,system-ui,sans-serif;overflow-x:clip}
 main{max-width:1280px;margin:auto;padding:clamp(20px,3vw,40px) max(16px,3vw) 48px}
 h1{font-size:16px;font-weight:600;margin:0;color:var(--soft)}
-h2{font-size:24px;font-stretch:85%;line-height:1.2;margin:0 0 4px}p{margin:0 0 12px;max-width:68ch}
+h2{font-size:24px;font-stretch:85%;line-height:1.2;margin:0 0 4px}h3{font-size:17px;margin:20px 0 4px}p{margin:0 0 12px;max-width:68ch}
 .headline{font-size:clamp(30px,4.6vw,52px);font-weight:700;font-stretch:80%;line-height:1.08;margin:8px 0 10px;max-width:24ch;text-wrap:balance}
 .soft,small{color:var(--soft)}a{color:inherit;text-underline-offset:3px}
 .stale{background:var(--coldwash);padding:12px 16px;border-radius:8px;max-width:none}
@@ -63,6 +63,9 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <div class="bar"><fieldset><legend>Show</legend><label><input type="radio" name="kind" value="stops" checked>Sudden stops</label><label><input type="radio" name="kind" value="drops">Long drops</label></fieldset>
 <label><input type="checkbox" id="known">Only confirmed</label><label id="plannedlabel"><input type="checkbox" id="planned">Hide likely planned</label><label><input type="checkbox" id="mine"><span id="minelabel"></span></label></div>
 <div class="scroll"><table><thead><tr><th>Mill</th><th id="h1"></th><th id="h2"></th><th>What was happening</th></tr></thead><tbody id="past"></tbody></table></div></section>
+<section><h2>Track record</h2><p class="soft" id="scorehelp"></p>
+<div class="scroll"><table><thead><tr><th>Mill</th><th>Alert</th><th>Recorded</th><th>Result</th></tr></thead><tbody id="score"></tbody></table></div>
+<h3 id="missedhead">Reported outages</h3><ul id="reported"></ul></section>
 <section><h2>How to read this</h2>
 <p>NASA satellites record hot spots on the ground every night. Each mill's heat over three months is averaged over the nights it could be seen through the clouds, then divided by the typical mill's. That is compared with the mill's own last 12 months and with the same season in earlier years. It counts as low only when both say so. "Normal" is the lower of the two and leaves out months under an alert, so healthy mills often read above 100%.</p>
 <p>A sudden stop means a mill that is normally hot showed nothing for 4 nights in a row while other hot spots nearby were visible. It usually takes about a week to show up here. It only works when the whole mill stops.</p>
@@ -129,6 +132,12 @@ function past(){
   $('h1').textContent=stops?'Went dark':'Alert began';$('h2').textContent=stops?'Heat seen again':'Heat returned';
   $('past').innerHTML=L.map(s=>`<tr><td><button type="button" class="link" data-id="${s.id}">${byId[s.id].name}</button></td><td>${s.a}</td><td>${s.b??`<span class="is-low">${stops?'Still dark':'Still low'}</span>`}</td><td>${s.why?`<a href="${s.url}" target="_blank" rel="noopener">${s.why}</a>`:!stops?'No known cause':s.season==='fall'?'Unconfirmed. Likely planned: usual maintenance season':s.season==='holiday'?'Unconfirmed. Likely planned: Christmas break':'Unconfirmed, at an unusual time'}</td></tr>`).join('')||'<tr><td colspan="4">Nothing matches these filters.</td></tr>';
 }
+function score(){
+  const {from,alerts:A,reported:R}=D.score,good=A.filter(a=>a.why).length,missed=R.filter(r=>!r.caught).length;
+  $('scorehelp').textContent=`The history above was used to choose the rules, so it flatters them. This is the fair test: every alert since ${day(from)}, when the rules were fixed. So far ${A.length} ${A.length===1?'alert':'alerts'}, ${good} confirmed by a published source, and ${missed} of ${R.length} reported ${R.length===1?'outage':'outages'} not flagged.`;
+  $('score').innerHTML=[...A].reverse().map(a=>`<tr><td><button type="button" class="link" data-id="${a.id}">${byId[a.id].name}</button></td><td>${a.kind==='stop'?`Dark from ${day(a.from)}`:`Long drop, ${mon(D.months.indexOf(a.from))}`}</td><td>${day(a.recorded)}</td><td>${a.why?`<a href="${a.url}" target="_blank" rel="noopener">Confirmed: ${a.why}</a>`:a.gone?'Withdrawn after the data changed':'Not confirmed'}</td></tr>`).join('')||'<tr><td colspan="4">No new alerts yet.</td></tr>';
+  $('reported').innerHTML=R.map(r=>`<li>${byId[r.id].name}, ${day(r.from)}: <a href="${r.url}" target="_blank" rel="noopener">${r.what}</a>. ${r.caught?'Flagged.':'Not flagged.'}</li>`).join('');
+}
 function head(){
   const low=D.mills.filter(m=>state(m)==='low'),unsure=D.mills.filter(m=>state(m)==='unsure').length,ok=D.mills.length-low.length-unsure;
   const names=low.map(m=>m.name),said=names.length>3?`${names.length} mills are`:`${names.join(' and ').replace(/ and (?=.* and )/g,', ')} ${names.length===1?'is':'are'}`;
@@ -143,11 +152,11 @@ function choose(id,jump){sel=id;hover=point=null;try{history.replaceState(null,'
   for(const b of $('mills').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.id===id);
   if(jump)$('name').scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
 $('map').innerHTML=`<path d="${D.map}" fill="none" stroke="#2c4557" stroke-width="1.2"/><g id="dots"></g>`;
-for(const [id,jump] of [['map',false],['mills',true],['past',true]])$(id).addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)choose(b.dataset.id,jump)});
+for(const [id,jump] of [['map',false],['mills',true],['past',true],['score',true]])$(id).addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)choose(b.dataset.id,jump)});
 $('map').addEventListener('pointerover',e=>{const id=e.target.closest('[data-id]')?.dataset.id??null;if(id!==point){point=id;map()}});
 $('map').addEventListener('pointerleave',()=>{point=null;map()});
 $('find').addEventListener('input',list);$('sort').addEventListener('change',list);
 for(const e of [...document.querySelectorAll('[name=kind]'),$('known'),$('planned'),$('mine')])e.addEventListener('change',past);
 document.querySelectorAll('[name=limit]').forEach(r=>{r.checked=+r.value===limit;r.addEventListener('change',()=>{limit=+r.value;store.set('limit',limit);draw()})});
-new ResizeObserver(chart).observe($('chart'));draw();
+new ResizeObserver(chart).observe($('chart'));draw();score();
 }</script></body></html>

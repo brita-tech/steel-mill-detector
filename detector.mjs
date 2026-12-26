@@ -36,6 +36,11 @@ const STOPS = [
   ['axis', '2021-11-15', '2021-12-31', 'Planned three-week maintenance, late November to December 2021', 'https://www.steelmarketupdate.com/2021/06/26/ssab-plans-three-week-outage-at-alabama-plate-mill-in-november'],
   ['muscatine', '2022-09-01', '2022-10-05', 'Planned maintenance, September to October 5, 2022', 'https://www.steelmarketupdate.com/2022/09/13/ssab-starts-maintenance-outage-at-iowa-plate-mill/'],
 ];
+// Outages reported since the scorecard began that the detector should have caught: [mill, first day, what happened, source].
+const REPORTED = [
+  ['burnsHarbor', '2026-12-18', 'Furnace C offline after a molten iron leak', 'https://www.steelorbis.com/steel-news/latest-news/cleveland-cliffs-blast-furnace-c-at-burns-harbor-remains-offline-after-molten-iron-leak-1499572.htm'],
+];
+const SCORE_FROM = '2026-12-24'; // the day the current rules were fixed
 const BACK = 0.75; // an alert ends when heat is back above 75% of normal
 const median = a => { const b = [...a].sort((x, y) => x - y), h = b.length >> 1; return b.length % 2 ? b[h] : (b[h - 1] + b[h]) / 2; };
 
@@ -189,7 +194,24 @@ const stops = names.flatMap(id => suddenStops(id, allSpots, allClear).map(s => {
   const hit = STOPS.find(([m, from, to]) => m === id && s.from >= from && s.from <= to);
   return { id, ...s, season: season(s), why: hit?.[3] ?? null, url: hit?.[4] ?? null };
 })).sort((a, b) => b.from.localeCompare(a.from));
-const data = JSON.stringify({ months, mills, map, recent, stops }).replace(/</g, '\\u003c');
+// Scorecard: every alert since the rules were fixed is written down once and never removed, so later changes cannot hide a mistake.
+const current = [
+  ...stops.filter(s => s.found >= SCORE_FROM).map(s => ({ kind: 'stop', id: s.id, from: s.from, why: s.why, url: s.url })),
+  ...mills.flatMap(m => m.rules[50].alerts.filter(a => months[a.start] >= SCORE_FROM.slice(0, 7)).map(a => ({ kind: 'drop', id: m.id, from: months[a.start], why: a.why, url: a.url }))),
+];
+const same = (a, b) => a.kind === b.kind && a.id === b.id && a.from === b.from;
+saved.alerts ??= [];
+const added = current.filter(c => !saved.alerts.some(a => same(a, c)));
+if (added.length) {
+  saved.alerts.push(...added.map(({ kind, id, from }) => ({ kind, id, from, recorded: new Date().toISOString().slice(0, 10) })));
+  save();
+}
+const score = {
+  from: SCORE_FROM,
+  alerts: saved.alerts.map(a => { const now = current.find(c => same(a, c)); return { ...a, gone: !now, why: now?.why ?? null, url: now?.url ?? null }; }),
+  reported: REPORTED.map(([id, from, what, url]) => ({ id, from, what, url, caught: saved.alerts.some(a => a.id === id && a.from >= from.slice(0, a.from.length)) })),
+};
+const data = JSON.stringify({ months, mills, map, recent, stops, score }).replace(/</g, '\\u003c');
 fs.writeFileSync('detector.html', fs.readFileSync('detector.template.html', 'utf8').replace('/*DATA*/null', () => data));
 console.log(`${new Date().toISOString()} wrote detector.html; ${nights.length} saved nights in the last 90 days, latest ${latest}`);
 for (const m of mills) if (m.rules[50].now !== null && m.rules[50].now < 50) console.log(`LOW NOW: ${m.name} at ${m.rules[50].now}% of normal`);
