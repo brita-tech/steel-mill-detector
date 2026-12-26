@@ -51,12 +51,13 @@ export const millAt = (lat, lon) => names.find(m => { const [w, s, e, n] = MILLS
 
 // Sorts raw night hot spots into heat at each mill, plus the nights when each mill's area was clearly visible.
 // A night counts as visible when at least 2 hot spots showed up nearby (within about 50 km) but outside the mill.
-export function collect() {
+export function collect(mills = MILLS) {
+  const names = Object.keys(mills);
   const spots = [], nearby = new Map();
   return {
     add(lat, lon, date, mw) {
       for (const m of names) {
-        const [w, s, e, n] = MILLS[m];
+        const [w, s, e, n] = mills[m];
         if (lat < s - 0.5 || lat > n + 0.5 || lon < w - 0.6 || lon > e + 0.6) continue;
         if (lat >= s && lat <= n && lon >= w && lon <= e) spots.push([m, date, mw]);
         else nearby.set(`${m} ${date}`, (nearby.get(`${m} ${date}`) ?? 0) + 1);
