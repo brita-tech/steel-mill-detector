@@ -45,7 +45,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 </style></head><body><main>
 <h1>Steel mill shutdown detector</h1>
 <p class="headline" id="headline"></p>
-<p class="soft" id="recent"></p><p class="stale" id="stale" hidden></p>
+<p class="soft" id="recent"></p><p class="soft">Alerts are automatic guesses from satellite heat, not confirmed news about any company.</p><p class="stale" id="stale" hidden></p>
 <div class="top">
 <div class="night"><svg id="map" viewBox="8 5 662 440" role="group" aria-label="Map of the mills. The list below has the same information."></svg>
 <ul class="key"><li><i></i>Normal heat</li><li><i class="c"></i>Low or dark</li><li><i class="u"></i>Too cloudy to judge</li></ul></div>
@@ -70,7 +70,7 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <p>NASA satellites record hot spots on the ground every night. Each mill's heat over three months is averaged over the nights it could be seen through the clouds, then divided by the typical mill's. That is compared with the mill's own last 12 months and with the same season in earlier years. It counts as low only when both say so. "Normal" is the lower of the two and leaves out months under an alert, so healthy mills often read above 100%.</p>
 <p>A sudden stop means a mill that is normally hot showed nothing for 4 nights in a row while other hot spots nearby were visible. It usually takes about a week to show up here. It only works when the whole mill stops.</p>
 <p>Long drops can take two to three months to show. Partial slowdowns are often missed: Gary Works had <a href="https://www.ussteel.com/media/newsroom/-/blogs/u-s-steel-completes-350-million-gary-works-blast-furnace-14-reline-returns-furnace-to-service">its No. 14 furnace offline for a rebuild in 2026</a>, and no alert appeared. Live readings based on only 28 nights are jumpier than the history: in testing, about 1 in 20 looked low for no known reason. The 40% and 50% settings were chosen after looking at this same history, so expect more mistakes on new data. Heat did not track national steel output in testing, and this is not a trading signal.</p>
-<p class="soft">Heat data: NASA FIRMS, VIIRS satellites, since 2021. State outlines: us-atlas.</p></section>
+<p class="soft">Heat data: NASA FIRMS, VIIRS satellites, since 2021. State outlines: us-atlas. <a href="https://github.com/brita-tech/steel-mill-detector">Code and test results</a></p></section>
 </main><script>{
 const D=/*DATA*/null;
 const $=i=>document.getElementById(i),M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -145,7 +145,7 @@ function head(){
   $('headline').textContent=low.length?`${said} ${how}. ${ok} ${ok===1?'mill looks':'mills look'} normal.`:`No mill is dark. ${ok} look normal.`;
   $('recent').textContent=n?`Satellite data through ${day(n.updated)}.`+(unsure?` ${unsure} ${unsure===1?'mill is':'mills are'} too cloudy to judge.`:'')+(live?'':` Live readings start after ${n.need} saved nights; ${n.total} so far.`):'No recent nights saved yet.';
   const old=n?Math.floor((Date.now()-Date.parse(n.updated))/864e5):0;
-  $('stale').hidden=old<9;$('stale').textContent=`This data is ${old} days old, so the weekly update may have stopped. Check update.log in the project folder.`;
+  $('stale').hidden=old<9;$('stale').textContent=`This data is ${old} days old, so the weekly update may have stopped.`;
 }
 function draw(){head();map();detail();list();past()}
 function choose(id,jump){sel=id;hover=point=null;try{history.replaceState(null,'','#'+id)}catch{}map();detail();if($('mine').checked)past();
