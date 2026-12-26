@@ -78,7 +78,9 @@ async function feed([dir, code]) {
 try {
   const feeds = await Promise.all([['noaa-20-viirs-c2', 'J1'], ['noaa-21-viirs-c2', 'J2']].map(feed));
   assert.equal(feeds[0][0][5], 'acq_date');
-  const rows = feeds.flatMap(f => f.slice(1)).filter(c => c[12].trim() === 'N');
+  // Today's satellite passes may not all be in yet, and half a night can make a running mill look dark. Wait for the day to end.
+  const today = new Date().toISOString().slice(0, 10);
+  const rows = feeds.flatMap(f => f.slice(1)).filter(c => c[12].trim() === 'N' && c[5] < today);
   assert(rows.length > 100, 'NASA feed looks empty');
   // NASA later corrects its first quick readings, so replace a night instead of adding to it.
   // The feed's oldest night may be cut short: it is only used if it has at least as many hot spots as the saved copy.
@@ -177,11 +179,11 @@ const stops = names.flatMap(id => suddenStops(id, allSpots, allClear).map(s => {
   // Mills usually take planned maintenance in the fall, so a stop then is less of a surprise.
   return { id, ...s, fall: ['09', '10', '11'].includes(s.from.slice(5, 7)), why: hit?.[3] ?? null, url: hit?.[4] ?? null };
 })).sort((a, b) => b.from.localeCompare(a.from));
-for (const s of stops) if (!s.back) console.log(`DARK NOW: ${INFO[s.id][0]} since ${s.from}`);
 const data = JSON.stringify({ months, mills, map, recent, stops }).replace(/</g, '\\u003c');
 fs.writeFileSync('detector.html', fs.readFileSync('detector.template.html', 'utf8').replace('/*DATA*/null', () => data));
 console.log(`${new Date().toISOString()} wrote detector.html; ${nights.length} saved nights in the last 90 days, latest ${latest}`);
 for (const m of mills) if (m.rules[50].now !== null && m.rules[50].now < 50) console.log(`LOW NOW: ${m.name} at ${m.rules[50].now}% of normal`);
+for (const s of stops) if (!s.back) console.log(`DARK NOW: ${INFO[s.id][0]} since ${s.from}`);
 // Tell the user once about each mill that has newly gone dark.
 const told = new Set(saved.told), fresh = stops.filter(s => !s.back && !told.has(`${s.id} ${s.from}`));
 if (fresh.length && notify(`${fresh.map(s => INFO[s.id][0]).join(', ')} went dark`, 'No heat seen for at least 4 clear nights. It could be planned maintenance. Click to open the page.')) {
