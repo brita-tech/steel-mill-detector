@@ -56,7 +56,7 @@ The US rules ran unchanged on 18 large steelworks in Europe and Japan, 2021 to 2
 
 Of 8 long drops, 7 match a reported furnace stop: those two, [Kashima](https://steelwatch.org/press-releases/nippon-steels-latest-coal-based-blast-furnace-closure-highlights-its-lack-of-tangible-green-transformation-plans/) (2025), [Kosice](https://eurometal.net/slovakias-us-steel-kosice-temporarily-idles-a-second-blast-furnace/) (2022), [Taranto](https://steelorbis.com/steel-news/latest-news/acciaierie-ditalias-taranto-plant-shut-down-completely-for-first-time-ever-1340460.htm) (2024), [Dunkirk](https://eurometal.net/arcelormittal-to-idle-dunkirk-bf-for-three-months-for-major-overhaul/) (2025) and [Scunthorpe](https://www.argusmedia.com/en/news-and-insights/latest-market-news/2490618-british-steel-production-glitch-sparks-delivery-delays) (2023). Fos-sur-Mer (2024) has no cause found. The matches were looked up after seeing the alerts, which makes them look better than a blind test would.
 
-It missed at least two 2023 furnace fires, at [Dunkirk](https://gmk.center/en/news/arcelormittal-dunkirk-continues-the-restoration-of-blast-furnace-4/) and [Gijon](https://eurometal.net/arcelormittal-to-restart-gijon-bf-b-next-week/). A sudden stop is slow to confirm where few other hot spots are nearby, as at Port Talbot.
+It missed at least two 2023 furnace fires, at [Dunkirk and Gijon](https://www.steelmarketupdate.com/2023/04/05/two-arcelormittal-bfs-out-of-commission-shipment-delays-expected). A sudden stop is slow to confirm where few other hot spots are nearby, as at Port Talbot.
 
 ## Limits
 
