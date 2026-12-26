@@ -21,9 +21,10 @@ svg{display:block;width:100%}svg text{font:13px Archivo,system-ui,sans-serif;fil
 #map .dot{cursor:pointer}#map .core{fill:#ffb14a}#map .glow{fill:#ff8a1f;opacity:.22}
 #map .low .core{fill:#0a1722;stroke:#74c0ff;stroke-width:3}#map .low .glow{fill:none}
 #map .unsure .core{fill:#7c909d}#map .unsure .glow{fill:none}
+#map .closed .core{fill:none;stroke:#7c909d;stroke-width:2;stroke-dasharray:3 2}#map .closed .glow{fill:none}
 #map .ring{fill:none;stroke:#fff;stroke-width:2}#map text{font-size:16px;font-weight:600;fill:#fff;paint-order:stroke;stroke:#0a1722;stroke-width:5px;pointer-events:none}
 .key{display:flex;flex-wrap:wrap;gap:4px 18px;font-size:14px;margin:8px 0 0;padding:0;list-style:none}.key li{display:flex;align-items:center;gap:7px}
-.key i{width:12px;height:12px;border-radius:50%;background:#ffb14a}.key .c{background:none;border:3px solid #74c0ff}.key .u{background:#7c909d}
+.key i{width:12px;height:12px;border-radius:50%;background:#ffb14a}.key .c{background:none;border:3px solid #74c0ff}.key .u{background:#7c909d}.key .x{background:none;border:2px dashed #7c909d}.regions{margin-top:24px}.regions+.top{margin-top:8px}
 .now{font-size:18px;font-weight:600;margin:10px 0 14px}.is-low{color:var(--cold);font-weight:600}
 #read{min-height:3em;margin:6px 0 0;font-size:15px}
 .bar{display:flex;flex-wrap:wrap;gap:10px 20px;align-items:center;margin:14px 0}
@@ -46,9 +47,10 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <h1>Steel mill shutdown detector</h1>
 <p class="headline" id="headline"></p>
 <p class="soft" id="recent"></p><p class="soft">Alerts are automatic guesses from satellite heat, not confirmed news about any company.</p><p class="stale" id="stale" hidden></p>
+<fieldset class="regions" id="regions"><legend>Region</legend></fieldset>
 <div class="top">
-<div class="night"><svg id="map" viewBox="8 5 662 440" role="group" aria-label="Map of the mills. The list below has the same information."></svg>
-<ul class="key"><li><i></i>Normal heat</li><li><i class="c"></i>Low or dark</li><li><i class="u"></i>Too cloudy to judge</li></ul></div>
+<div class="night"><svg id="map" viewBox="0 0 662 440" role="group" aria-label="Map of the mills. The list below has the same information."></svg>
+<ul class="key"><li><i></i>Normal heat</li><li><i class="c"></i>Low or dark</li><li><i class="u"></i>Too few clear nights to judge</li><li><i class="x"></i>Closed</li></ul></div>
 <div class="detail"><h2 id="name"></h2><div class="soft" id="place"></div><p class="now" id="now"></p>
 <svg id="chart" height="280" role="img" aria-label="Heat as a percent of normal by month"></svg><p id="read"></p>
 <fieldset><legend>Alert when heat drops below</legend>
@@ -56,8 +58,8 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <details><summary>Show the numbers</summary><div class="scroll" style="max-height:240px;padding:0"><table><thead><tr><th>3 months ending</th><th>Heat, % of normal</th></tr></thead><tbody id="nums"></tbody></table></div></details></div>
 </div>
 <section><h2 id="all"></h2>
-<div class="bar"><input type="search" id="find" placeholder="Search mill or state" aria-label="Search mill or state">
-<label>Sort by <select id="sort"><option value="heat">Lowest heat first</option><option value="name">Name</option><option value="place">State</option></select></label></div>
+<div class="bar"><input type="search" id="find" placeholder="Search all mills" aria-label="Search all mills">
+<label>Sort by <select id="sort"><option value="heat">Lowest heat first</option><option value="name">Name</option><option value="place">State or country</option></select></label></div>
 <div class="mills" id="mills"></div></section>
 <section><h2 id="pastcount"></h2><p class="soft" id="pasthelp"></p>
 <div class="bar"><fieldset><legend>Show</legend><label><input type="radio" name="kind" value="stops" checked>Sudden stops</label><label><input type="radio" name="kind" value="drops">Long drops</label></fieldset>
@@ -67,10 +69,11 @@ summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weig
 <div class="scroll"><table><thead><tr><th>Mill</th><th>Alert</th><th>Recorded</th><th>Result</th></tr></thead><tbody id="score"></tbody></table></div>
 <h3 id="missedhead">Reported outages</h3><ul id="reported"></ul></section>
 <section><h2>How to read this</h2>
-<p>NASA satellites record hot spots on the ground every night. Each mill's heat over three months is averaged over the nights it could be seen through the clouds, then divided by the typical mill's. That is compared with the mill's own last 12 months and with the same season in earlier years. It counts as low only when both say so. "Normal" is the lower of the two and leaves out months under an alert, so healthy mills often read above 100%.</p>
+<p>NASA satellites record hot spots on the ground every night. Mills are compared only with others in the same set: 42 in the United States, or 40 large steelworks in Europe and East Asia. Each mill's heat over three months is averaged over the nights it could be seen through the clouds, then divided by the typical mill's. That is compared with the mill's own last 12 months and with the same season in earlier years. It counts as low only when both say so. "Normal" is the lower of the two and leaves out months under an alert, so healthy mills often read above 100%.</p>
 <p>A sudden stop means a mill that is normally hot showed nothing for 4 nights in a row while other hot spots nearby were visible. It usually takes about a week to show up here. It only works when the whole mill stops.</p>
 <p>Long drops can take two to three months to show. Partial slowdowns are often missed: Gary Works had <a href="https://www.ussteel.com/media/newsroom/-/blogs/u-s-steel-completes-350-million-gary-works-blast-furnace-14-reline-returns-furnace-to-service">its No. 14 furnace offline for a rebuild in 2026</a>, and no alert appeared. Live readings based on only 28 nights are jumpier than the history: in testing, about 1 in 20 looked low for no known reason. The 40% and 50% settings were chosen after looking at this same history, so expect more mistakes on new data. Heat did not track national steel output in testing, and this is not a trading signal.</p>
-<p class="soft">Heat data: NASA FIRMS, VIIRS satellites, since 2021. State outlines: us-atlas. <a href="https://github.com/brita-tech/steel-mill-detector">Code and test results</a></p></section>
+<p>Overseas, the rules ran unchanged. They caught several furnace stops, including one unplanned breakdown at Muroran, Japan, but they missed others, such as the flood at Pohang, South Korea, in September 2022, when clouds hid the mill. The Pacific and northern mills have fewer clear nights.</p>
+<p class="soft">Heat data: NASA FIRMS, VIIRS satellites, since 2021. Outlines: us-atlas and world-atlas. <a href="https://github.com/brita-tech/steel-mill-detector">Code and test results</a></p></section>
 </main><script>{
 const D=/*DATA*/null;
 const $=i=>document.getElementById(i),M=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
@@ -80,10 +83,12 @@ const last=D.months.length-1,first=11,n=D.recent,live=!!n&&n.total>=n.need,byId=
 const store={get:k=>{try{return localStorage.getItem(k)}catch{return null}},set:(k,v)=>{try{localStorage.setItem(k,v)}catch{}}};
 let limit=store.get('limit')==='40'?40:50,sel=location.hash.slice(1),hover=null,point=null;
 const heat=m=>live?m.rules[limit].now:m.rules[limit].ratio[last],openStop=m=>D.stops.find(s=>s.id===m.id&&!s.back);
-const state=m=>openStop(m)?'low':live&&m.seen<n.need?'unsure':heat(m)!==null&&heat(m)<limit?'low':'ok';
-const rank=m=>openStop(m)?-1:state(m)==='unsure'?1e6:heat(m)??1e7;
-if(!byId[sel])sel=[...D.mills].sort((a,b)=>rank(a)-rank(b))[0].id; // open on the mill that most needs a look
-const words=m=>{const s=openStop(m),v=heat(m);if(s)return `Dark since ${day(s.from)}`;return state(m)==='unsure'?'Too cloudy to judge':v===null?'Not enough history':state(m)==='low'?(v<10?'Nearly dark':'Low heat')+`, ${v}% of normal`:`${v}% of normal`};
+const state=m=>m.closed?'closed':openStop(m)?'low':live&&heat(m)===null&&m.seen<n.need?'unsure':heat(m)!==null&&heat(m)<limit?'low':'ok';
+const rank=m=>state(m)==='closed'?1e8:openStop(m)?-1:state(m)==='unsure'?1e6:heat(m)??1e7;
+const lowest=r=>D.mills.filter(m=>m.region===r).sort((a,b)=>rank(a)-rank(b))[0].id;
+if(!byId[sel])sel=lowest('us'); // open on the mill that most needs a look
+let region=byId[sel].region;const here=()=>D.mills.filter(m=>m.region===region);
+const words=m=>{const s=openStop(m),v=heat(m);if(m.closed)return `Stopped making iron ${day(m.closed)}`;if(s)return `Dark since ${day(s.from)}`;return state(m)==='unsure'?'Too few clear nights to judge':v===null?'Not enough history':state(m)==='low'?(v<10?'Nearly dark':'Low heat')+`, ${v}% of normal`:`${v}% of normal`};
 const paint=m=>`<span class="${state(m)==='low'?'is-low':''}">${words(m)}</span>`;
 function chart(){
   const s=$('chart'),W=s.clientWidth,H=280,L=46,R=10,T=14,B=28,r=byId[sel].rules[limit].ratio;
@@ -106,10 +111,10 @@ function chart(){
 function spark(m){
   const r=m.rules[limit].ratio,x=i=>(i-first)*110/(last-first),y=v=>30-Math.min(v,200)/200*28;let p='',pen=false;
   r.forEach((v,i)=>{if(v===null){pen=false;return}p+=(pen?'L':'M')+x(i).toFixed(1)+' '+y(v).toFixed(1);pen=true});
-  return `<svg viewBox="0 0 110 32" height="32" aria-hidden="true"><path d="M0 16H110" stroke="var(--line)"/><path d="${p}" fill="none" stroke="var(${{low:'--cold',ok:'--hot',unsure:'--soft'}[state(m)]})" stroke-width="2"/></svg>`;
+  return `<svg viewBox="0 0 110 32" height="32" aria-hidden="true"><path d="M0 16H110" stroke="var(--line)"/><path d="${p}" fill="none" stroke="var(${{low:'--cold',ok:'--hot',unsure:'--soft',closed:'--soft'}[state(m)]})" stroke-width="2"/></svg>`;
 }
 function map(){
-  $('dots').innerHTML=D.mills.map(k=>`<g class="dot ${state(k)}" data-id="${k.id}" transform="translate(${k.xy})"><circle class="glow" r="14"/><circle class="core" r="6"/>${k.id===sel?'<circle class="ring" r="12"/>':''}<circle r="13" fill="transparent"/></g>`).join('')+
+  $('dots').innerHTML=here().map(k=>`<g class="dot ${state(k)}" data-id="${k.id}" transform="translate(${k.xy})"><circle class="glow" r="14"/><circle class="core" r="6"/>${k.id===sel?'<circle class="ring" r="12"/>':''}<circle r="13" fill="transparent"/></g>`).join('')+
   [...new Set([sel,point])].filter(Boolean).map(id=>{const m=byId[id],right=m.xy[0]>480;return point&&id!==point?'':`<text x="${m.xy[0]+(right?-18:18)}" y="${m.xy[1]+5}" text-anchor="${right?'end':'start'}">${m.name}</text>`}).join('');
 }
 function detail(){const m=byId[sel];$('name').textContent=m.name;$('place').textContent=m.place;
@@ -117,20 +122,20 @@ function detail(){const m=byId[sel];$('name').textContent=m.name;$('place').text
   $('nums').innerHTML=m.rules[limit].ratio.map((v,i)=>v===null?'':`<tr><td>${mon(i)}</td><td>${v}%</td></tr>`).reverse().join('');
   $('minelabel').textContent=`Only ${m.name}`;chart()}
 function list(){
-  const q=$('find').value.trim().toLowerCase(),by=$('sort').value,region=m=>m.place.split(', ').at(-1);
-  const L=D.mills.filter(m=>`${m.name} ${m.place}`.toLowerCase().includes(q)).sort((a,b)=>by==='heat'?rank(a)-rank(b):by==='place'?region(a).localeCompare(region(b))||a.name.localeCompare(b.name):a.name.localeCompare(b.name));
-  $('all').textContent=q?`${L.length} of ${D.mills.length} mills`:`All ${L.length} mills`;
+  const q=$('find').value.trim().toLowerCase(),by=$('sort').value,area=m=>m.place.split(', ').at(-1);
+  const L=(q?D.mills:here()).filter(m=>`${m.name} ${m.place}`.toLowerCase().includes(q)).sort((a,b)=>by==='heat'?rank(a)-rank(b):by==='place'?area(a).localeCompare(area(b))||a.name.localeCompare(b.name):a.name.localeCompare(b.name));
+  $('all').textContent=q?`${L.length} of ${D.mills.length} mills, all regions`:`${L.length} mills in ${D.maps[region].label==='United States'?'the United States':D.maps[region].label}`;
   $('mills').innerHTML=L.map(k=>`<button type="button" data-id="${k.id}" aria-pressed="${k.id===sel}"><span><b>${k.name}</b><small>${k.place}</small><small>${paint(k)}</small></span>${spark(k)}</button>`).join('')||'<p>No mill matches that search.</p>';
 }
 function past(){
   const stops=document.querySelector('[name=kind]:checked').value==='stops';
-  const all=stops?D.stops.map(s=>({...s,a:day(s.from),b:s.back?day(s.back):null})):D.mills.flatMap(k=>k.rules[limit].alerts.map(a=>({...a,id:k.id,a:mon(a.start),b:a.end===null?null:mon(a.end)}))).sort((a,b)=>b.start-a.start);
-  const L=all.filter(s=>(!$('known').checked||s.why)&&(!stops||!$('planned').checked||!s.season)&&(!$('mine').checked||s.id===sel));
-  $('plannedlabel').hidden=!stops;$('plannedlabel').style.display=stops?'':'none';
-  $('pastcount').textContent=`${L.length}${L.length<all.length?` of ${all.length}`:''} ${stops?'sudden stops':'long drops'} since 2021, ${L.filter(s=>s.why).length} confirmed`;
-  $('pasthelp').textContent=stops?'Most start between September and November, when mills usually do planned maintenance. "Likely planned" is a guess from the date alone.':'Treat one with no known cause as a likely false alarm. Winter clouds still cause some of them.';
+  const all=(stops?D.stops.map(s=>({...s,a:day(s.from),b:s.back?day(s.back):null})):D.mills.flatMap(k=>k.rules[limit].alerts.map(a=>({...a,id:k.id,a:mon(a.start),b:a.end===null?null:mon(a.end)}))).sort((a,b)=>b.start-a.start)).filter(s=>byId[s.id].region===region);
+  const canPlan=stops&&region==='us',L=all.filter(s=>(!$('known').checked||s.why)&&(!stops||!canPlan||!$('planned').checked||!s.season)&&(!$('mine').checked||s.id===sel));
+  $('plannedlabel').hidden=!canPlan;$('plannedlabel').style.display=canPlan?'':'none';
+  $('pastcount').textContent=`${L.length}${L.length<all.length?` of ${all.length}`:''} ${stops?'sudden stops':'long drops'} since 2021 in ${region==='us'?'the United States':D.maps[region].label}, ${L.filter(s=>s.why).length} confirmed`;
+  $('pasthelp').textContent=stops&&region!=='us'?'Large steelworks rarely go fully dark, so short stops overseas are few and mostly unconfirmed. Long drops are more useful here.':stops?'Most start between September and November, when mills usually do planned maintenance. "Likely planned" is a guess from the date alone.':'Treat one with no known cause as a possible false alarm. Winter clouds still cause some of them.';
   $('h1').textContent=stops?'Went dark':'Alert began';$('h2').textContent=stops?'Heat seen again':'Heat returned';
-  $('past').innerHTML=L.map(s=>`<tr><td><button type="button" class="link" data-id="${s.id}">${byId[s.id].name}</button></td><td>${s.a}</td><td>${s.b??`<span class="is-low">${stops?'Still dark':'Still low'}</span>`}</td><td>${s.why?`<a href="${s.url}" target="_blank" rel="noopener">${s.why}</a>`:!stops?'No known cause':s.season==='fall'?'Unconfirmed. Likely planned: usual maintenance season':s.season==='holiday'?'Unconfirmed. Likely planned: Christmas break':'Unconfirmed, at an unusual time'}</td></tr>`).join('')||'<tr><td colspan="4">Nothing matches these filters.</td></tr>';
+  $('past').innerHTML=L.map(s=>`<tr><td><button type="button" class="link" data-id="${s.id}">${byId[s.id].name}</button></td><td>${s.a}</td><td>${s.b??`<span class="is-low">${stops?'Still dark':'Still low'}</span>`}</td><td>${s.why?`<a href="${s.url}" target="_blank" rel="noopener">${s.why}</a>`:!stops?'No known cause':s.season==='fall'?'Unconfirmed. Likely planned: usual maintenance season':s.season==='holiday'?'Unconfirmed. Likely planned: Christmas break':region==='us'?'Unconfirmed, at an unusual time':'Unconfirmed'}</td></tr>`).join('')||'<tr><td colspan="4">Nothing matches these filters.</td></tr>';
 }
 function score(){
   const {from,alerts:A,reported:R}=D.score,good=A.filter(a=>a.why).length,missed=R.filter(r=>!r.caught).length;
@@ -139,23 +144,27 @@ function score(){
   $('reported').innerHTML=R.map(r=>`<li>${byId[r.id].name}, ${day(r.from)}: <a href="${r.url}" target="_blank" rel="noopener">${r.what}</a>. ${r.caught?'Flagged.':'Not flagged.'}</li>`).join('');
 }
 function head(){
-  const low=D.mills.filter(m=>state(m)==='low'),unsure=D.mills.filter(m=>state(m)==='unsure').length,ok=D.mills.length-low.length-unsure;
+  const low=D.mills.filter(m=>state(m)==='low'),unsure=D.mills.filter(m=>state(m)==='unsure').length,ok=D.mills.filter(m=>state(m)==='ok').length;
   const names=low.map(m=>m.name),said=names.length>3?`${names.length} mills are`:`${names.join(' and ').replace(/ and (?=.* and )/g,', ')} ${names.length===1?'is':'are'}`;
   const how=low.length===1?(openStop(low[0])?'dark':heat(low[0])<10?'nearly dark':'running low'):'dark or running low';
   $('headline').textContent=low.length?`${said} ${how}. ${ok} ${ok===1?'mill looks':'mills look'} normal.`:`No mill is dark. ${ok} look normal.`;
-  $('recent').textContent=n?`Satellite data through ${day(n.updated)}.`+(unsure?` ${unsure} ${unsure===1?'mill is':'mills are'} too cloudy to judge.`:'')+(live?'':` Live readings start after ${n.need} saved nights; ${n.total} so far.`):'No recent nights saved yet.';
+  $('recent').textContent=(names.length>3?`Low now: ${names.join(', ')}. `:'')+(n?`Satellite data through ${day(n.updated)}.`+(unsure?` ${unsure} ${unsure===1?'mill':'mills'} had too few clear nights to judge.`:'')+(live?'':` Live readings start after ${n.need} saved nights; ${n.total} so far.`):'No recent nights saved yet.');
   const old=n?Math.floor((Date.now()-Date.parse(n.updated))/864e5):0;
   $('stale').hidden=old<9;$('stale').textContent=`This data is ${old} days old, so the weekly update may have stopped.`;
 }
-function draw(){head();map();detail();list();past()}
-function choose(id,jump){sel=id;hover=point=null;try{history.replaceState(null,'','#'+id)}catch{}map();detail();if($('mine').checked)past();
+function regions(){
+  $('regions').innerHTML='<legend>Region</legend>'+Object.entries(D.maps).map(([id,m])=>{const c=D.mills.filter(k=>k.region===id&&state(k)==='low').length;return `<label><input type="radio" name="region" value="${id}"${id===region?' checked':''}>${m.label}${c?` (${c} low)`:''}</label>`}).join('');
+  $('outline').setAttribute('d',D.maps[region].path);
+}
+function draw(){head();regions();map();detail();list();past()}
+function choose(id,jump){const moved=byId[id].region!==region;sel=id;region=byId[id].region;hover=point=null;try{history.replaceState(null,'','#'+id)}catch{}if(moved)regions();map();detail();if(moved&&!$('find').value.trim())list();if(moved||$('mine').checked)past();
   for(const b of $('mills').querySelectorAll('button'))b.setAttribute('aria-pressed',b.dataset.id===id);
   if(jump)$('name').scrollIntoView({block:'center',behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
-$('map').innerHTML=`<path d="${D.map}" fill="none" stroke="#2c4557" stroke-width="1.2"/><g id="dots"></g>`;
+$('map').innerHTML=`<path id="outline" fill="none" stroke="#2c4557" stroke-width="1.2"/><g id="dots"></g>`;
 for(const [id,jump] of [['map',false],['mills',true],['past',true],['score',true]])$(id).addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b)choose(b.dataset.id,jump)});
 $('map').addEventListener('pointerover',e=>{const id=e.target.closest('[data-id]')?.dataset.id??null;if(id!==point){point=id;map()}});
 $('map').addEventListener('pointerleave',()=>{point=null;map()});
-$('find').addEventListener('input',list);$('sort').addEventListener('change',list);
+$('regions').addEventListener('change',e=>choose(lowest(e.target.value),false));$('find').addEventListener('input',list);$('sort').addEventListener('change',list);
 for(const e of [...document.querySelectorAll('[name=kind]'),$('known'),$('planned'),$('mine')])e.addEventListener('change',past);
 document.querySelectorAll('[name=limit]').forEach(r=>{r.checked=+r.value===limit;r.addEventListener('change',()=>{limit=+r.value;store.set('limit',limit);draw()})});
 new ResizeObserver(chart).observe($('chart'));draw();score();
