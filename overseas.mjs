@@ -1,35 +1,26 @@
-// Do the US rules work on mills overseas? Runs them unchanged on 18 mills in Europe and Japan, 2021 to 2025.
-// Run: node overseas.mjs   (first run downloads about 400 MB from NASA and keeps only rows near the mills)
+// Do the US rules work on mills overseas? Runs them unchanged on 40 mills in Europe and East Asia, 2021 to 2025.
+// Run: node overseas.mjs   (first run downloads about 450 MB from NASA and keeps only rows near the mills)
 import assert from 'node:assert';
 import fs from 'node:fs';
 import { createInterface } from 'node:readline';
 import { Readable } from 'node:stream';
 import { detect, median } from './drops.mjs';
-import { collect } from './mills.mjs';
+import { collect, FAR_MILLS } from './mills.mjs';
 import { suddenStops } from './sudden.mjs';
 
 const CACHE = 'overseas-hotspots.json';
-const COUNTRIES = ['United_Kingdom', 'Netherlands', 'Japan', 'Germany', 'France', 'Italy', 'Slovakia', 'Austria', 'Spain'];
+const COUNTRIES = ['United_Kingdom', 'Netherlands', 'Japan', 'Germany', 'France', 'Italy', 'Slovakia', 'Austria', 'Spain',
+  'Belgium', 'Finland', 'Sweden', 'Czech_Republic', 'Poland', 'Romania', 'Hungary', 'Serbia', 'Republic_of_Korea', 'Taiwan'];
 const YEARS = [2021, 2022, 2023, 2024, 2025];
-// Center of each steelworks. The box around it reaches about 3 km each way.
-const SITES = {
-  portTalbot: [51.58, -3.78], scunthorpe: [53.585, -0.61], ijmuiden: [52.475, 4.6], duisburg: [51.49, 6.73], salzgitter: [52.155, 10.41],
-  bremen: [53.13, 8.69], dunkirk: [51.035, 2.3], fos: [43.435, 4.885], taranto: [40.52, 17.2], kosice: [48.615, 21.2], linz: [48.28, 14.33], gijon: [43.53, -5.73],
-  keihin: [35.49, 139.73], kimitsu: [35.36, 139.87], kashima: [35.94, 140.69], fukuyama: [34.46, 133.45], kurashiki: [34.5, 133.74], oita: [33.26, 131.66],
-};
 // Mills where all iron furnaces closed for good: [mill, day, source].
 const CLOSED = [
   ['portTalbot', '2024-09-30', 'https://www.rte.ie/news/business/2024/0930/1472685-last-blast-furnace-shuts-down-at-port-talbot-in-wales'],
   ['keihin', '2023-09-16', 'https://gmk.center/en/news/japans-jfe-steel-stopped-blast-furnace-production-at-the-keihin-steel-plant/amp/'],
 ];
-const BOXES = Object.fromEntries(Object.entries(SITES).map(([m, [lat, lon]]) => {
-  const wide = 0.027 / Math.cos(lat * Math.PI / 180);
-  return [m, [lon - wide, lat - 0.027, lon + wide, lat + 0.027]];
-}));
-const names = Object.keys(SITES);
+const names = Object.keys(FAR_MILLS);
 
 if (!fs.existsSync(CACHE)) {
-  const collected = collect(BOXES);
+  const collected = collect(FAR_MILLS);
   const jobs = COUNTRIES.flatMap(c => YEARS.flatMap(y => ['viirs-snpp', 'viirs-jpss1'].map(s => [s, y, c])));
   await Promise.all(Array.from({ length: 10 }, async () => {
     for (let j; (j = jobs.pop());) {
@@ -66,7 +57,7 @@ for (const m of names) {
     'hot nights a year': Math.round(hot[m].size / 5), 'visible nights a year': Math.round(seen[m].size / 5),
     'months judged': level(m).filter(v => v !== null).length,
     'long drops': drops.map(a => `${months[a.start]} to ${a.end === null ? 'now' : months[a.end]}`).join(', '),
-    'sudden stops': stops.length,
+    'sudden stops': stops.map(s => `${s.from} (${s.nights})`).join(', '),
   };
 }
 console.table(table);

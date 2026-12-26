@@ -47,6 +47,56 @@ const LIST = {
 export const MILLS = Object.fromEntries(Object.entries(LIST).map(([id, [, , box]]) => [id, box]));
 export const INFO = Object.fromEntries(Object.entries(LIST).map(([id, [name, place]]) => [id, [name, place]]));
 export const names = Object.keys(MILLS);
+
+// Steelworks overseas: name, place, region, center. The box around each reaches about 3 km each way.
+const FAR = {
+  portTalbot: ['Port Talbot', 'Wales, UK', 'europe', 51.58, -3.78],
+  scunthorpe: ['Scunthorpe', 'England, UK', 'europe', 53.585, -0.61],
+  ijmuiden: ['IJmuiden', 'Netherlands', 'europe', 52.475, 4.6],
+  duisburg: ['Duisburg', 'Germany', 'europe', 51.49, 6.73],
+  salzgitter: ['Salzgitter', 'Germany', 'europe', 52.155, 10.41],
+  bremen: ['Bremen', 'Germany', 'europe', 53.13, 8.69],
+  dunkirk: ['Dunkirk', 'France', 'europe', 51.035, 2.3],
+  fos: ['Fos-sur-Mer', 'France', 'europe', 43.435, 4.885],
+  taranto: ['Taranto', 'Italy', 'europe', 40.52, 17.2],
+  kosice: ['Košice', 'Slovakia', 'europe', 48.615, 21.2],
+  linz: ['Linz', 'Austria', 'europe', 48.28, 14.33],
+  gijon: ['Gijón', 'Spain', 'europe', 43.53, -5.73],
+  keihin: ['Keihin', 'Kawasaki, Japan', 'asia', 35.49, 139.73],
+  kimitsu: ['Kimitsu', 'Japan', 'asia', 35.36, 139.87],
+  kashima: ['Kashima', 'Japan', 'asia', 35.94, 140.69],
+  fukuyama: ['Fukuyama', 'Japan', 'asia', 34.46, 133.45],
+  kurashiki: ['Kurashiki', 'Japan', 'asia', 34.5, 133.74],
+  oita: ['Oita', 'Japan', 'asia', 33.26, 131.66],
+  // Added after the first 18, as a check on mills the rules had never been run on.
+  ghent: ['Ghent', 'Belgium', 'europe', 51.172, 3.81],
+  raahe: ['Raahe', 'Finland', 'europe', 64.65, 24.425],
+  oxelosund: ['Oxelösund', 'Sweden', 'europe', 58.677, 17.13],
+  lulea: ['Luleå', 'Sweden', 'europe', 65.562, 22.22],
+  dillingen: ['Dillingen', 'Germany', 'europe', 49.355, 6.745],
+  eisenhuettenstadt: ['Eisenhüttenstadt', 'Germany', 'europe', 52.168, 14.625],
+  huckingen: ['Huckingen', 'Duisburg, Germany', 'europe', 51.367, 6.705],
+  trinec: ['Třinec', 'Czechia', 'europe', 49.685, 18.66],
+  ostrava: ['Ostrava', 'Czechia', 'europe', 49.79, 18.32],
+  dabrowa: ['Dąbrowa Górnicza', 'Poland', 'europe', 50.34, 19.315],
+  galati: ['Galați', 'Romania', 'europe', 45.43, 27.97],
+  dunaujvaros: ['Dunaújváros', 'Hungary', 'europe', 46.94, 18.94],
+  smederevo: ['Smederevo', 'Serbia', 'europe', 44.605, 20.975],
+  nagoya: ['Nagoya', 'Japan', 'asia', 35.03, 136.87],
+  kakogawa: ['Kakogawa', 'Japan', 'asia', 34.72, 134.825],
+  muroran: ['Muroran', 'Japan', 'asia', 42.343, 141.003],
+  chiba: ['Chiba', 'Japan', 'asia', 35.575, 140.1],
+  yawata: ['Yawata', 'Kitakyushu, Japan', 'asia', 33.93, 130.84],
+  wakayama: ['Wakayama', 'Japan', 'asia', 34.237, 135.125],
+  pohang: ['Pohang', 'South Korea', 'asia', 36.01, 129.39],
+  dangjin: ['Dangjin', 'South Korea', 'asia', 36.985, 126.71],
+  kaohsiung: ['Kaohsiung', 'Taiwan', 'asia', 22.543, 120.355],
+};
+export const FAR_MILLS = Object.fromEntries(Object.entries(FAR).map(([id, [, , , lat, lon]]) => {
+  const wide = 0.027 / Math.cos(lat * Math.PI / 180);
+  return [id, [lon - wide, lat - 0.027, lon + wide, lat + 0.027]];
+}));
+export const FAR_INFO = Object.fromEntries(Object.entries(FAR).map(([id, [name, place, region]]) => [id, [name, place, region]]));
 export const millAt = (lat, lon) => names.find(m => { const [w, s, e, n] = MILLS[m]; return lon >= w && lon <= e && lat >= s && lat <= n; });
 
 // Sorts raw night hot spots into heat at each mill, plus the nights when each mill's area was clearly visible.
