@@ -136,7 +136,7 @@ function head(){
   $('headline').textContent=low.length?`${said} ${how}. ${ok} ${ok===1?'mill looks':'mills look'} normal.`:`No mill is dark. ${ok} look normal.`;
   $('recent').textContent=n?`Satellite data through ${day(n.updated)}.`+(unsure?` ${unsure} ${unsure===1?'mill is':'mills are'} too cloudy to judge.`:'')+(live?'':` Live readings start after ${n.need} saved nights; ${n.total} so far.`):'No recent nights saved yet.';
   const old=n?Math.floor((Date.now()-Date.parse(n.updated))/864e5):0;
-  $('stale').hidden=old<4;$('stale').textContent=`This data is ${old} days old, so the daily update may have stopped. Check update.log in the project folder.`;
+  $('stale').hidden=old<9;$('stale').textContent=`This data is ${old} days old, so the weekly update may have stopped. Check update.log in the project folder.`;
 }
 function draw(){head();map();detail();list();past()}
 function choose(id,jump){sel=id;hover=point=null;try{history.replaceState(null,'','#'+id)}catch{}map();detail();if($('mine').checked)past();
