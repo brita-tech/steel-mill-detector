@@ -149,8 +149,7 @@ function head(){
   const how=low.length===1?(openStop(low[0])?'dark':heat(low[0])<10?'nearly dark':'running low'):'dark or running low';
   $('headline').textContent=low.length?`${said} ${how}. ${ok} ${ok===1?'mill looks':'mills look'} normal.`:`No mill is dark. ${ok} look normal.`;
   $('recent').textContent=(names.length>3?`Low now: ${names.join(', ')}. `:'')+(n?`Satellite data through ${day(n.updated)}.`+(unsure?` ${unsure} ${unsure===1?'mill':'mills'} had too few clear nights to judge.`:'')+(live?'':` Live readings start after ${n.need} saved nights; ${n.total} so far.`):'No recent nights saved yet.');
-  const old=n?Math.floor((Date.now()-Date.parse(n.updated))/864e5):0;
-  $('stale').hidden=old<9;$('stale').textContent=`This data is ${old} days old, so the weekly update may have stopped.`;
+  $('stale').hidden=!n;$('stale').textContent=n?`Automatic updates are paused. This page shows the mills as of ${day(n.updated)}, not today.`:'';
 }
 function regions(){
   $('regions').innerHTML='<legend>Region</legend>'+Object.entries(D.maps).map(([id,m])=>{const c=D.mills.filter(k=>k.region===id&&state(k)==='low').length;return `<label><input type="radio" name="region" value="${id}"${id===region?' checked':''}>${m.label}${c?` (${c} low)`:''}</label>`}).join('');

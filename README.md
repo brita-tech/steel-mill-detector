@@ -2,7 +2,7 @@
 
 Uses free NASA night heat data to show which steel mills have gone dark: 42 in the United States and 40 in Europe and East Asia.
 
-**[See the live page](https://brita-tech.github.io/steel-mill-detector/)**, updated every Sunday.
+**[See the live page](https://brita-tech.github.io/steel-mill-detector/)**. Automatic updates are paused, so it shows the mills as of the date at the top of the page.
 
 ![The detector's page: a map of the mills and one mill's heat history](docs/screenshot.png)
 
@@ -23,7 +23,7 @@ Needs Node 22 or newer. No packages to install.
 3. Optional: put a free [NASA FIRMS key](https://firms.modaps.eosdis.nasa.gov/api/map_key/) in `nasa-key.txt` to fill in later nights.
 4. `node detector.mjs` saves the latest nights and writes `detector.html`. Run it at least once a week so no nights are lost, or daily to hear about sudden stops sooner.
 
-The public page is updated by `.github/workflows/weekly.yml`. Its saved nights are on the `data` branch. It needs no NASA key.
+The public page is updated by `.github/workflows/weekly.yml`, which is paused. When enabled, it runs every Sunday. Its saved nights are on the `data` branch. It needs no NASA key.
 
 On Windows, a notification appears once when a mill newly goes dark. Test it with `node notify.mjs`.
 
